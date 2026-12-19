@@ -1,0 +1,254 @@
+# Nicole OS — Architecture
+
+> One place that remembers my life for me.
+
+This document is the design that the code follows. It covers architecture, the
+database schema, data flow, integrations, security, components, and phases.
+Where something is not built yet it says so.
+
+---
+
+## 1. Architecture
+
+```
+ iPhone (PWA, standalone)                      Vercel
+┌──────────────────────────┐   HTTPS   ┌──────────────────────────────────┐
+│ Next.js App Router UI    │ ───────▶  │ Route handlers  (/api/*)          │
+│  • Home command center   │           │  • capture  → AI pipeline         │
+│  • Quick Capture (+)     │           │  • items / projects / memories    │
+│  • Voice (Web Speech)    │           │                                   │
+│  • Offline capture queue │           │ lib/ai     Claude ▸ validate (zod)│
+│  • Service worker        │           │            └ rule-based fallback  │
+└──────────────────────────┘           │ lib/dedupe duplicate detection    │
+                                       │ lib/store  Repository interface   │
+                                       └───────┬───────────────┬───────────┘
+                                               │               │
+                                    Supabase (prod)     Local JSON file (dev only)
+                                    Postgres + Auth     clearly labelled DEV MODE
+                                    Row-level security
+```
+
+**Why this shape**
+
+* **Next.js + TypeScript + Tailwind** — one codebase for UI and API, deploys to
+  Vercel with no extra infrastructure.
+* **Supabase** — Postgres, magic-link auth (no passwords stored by us) and
+  row-level security, so even a bug in the API cannot read another user's rows.
+* **Repository interface (`lib/store`)** — every page and route talks to a
+  `Store`, never to Supabase directly. Two implementations:
+  * `SupabaseStore` — production. Used whenever `NEXT_PUBLIC_SUPABASE_URL` and
+    `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set.
+  * `LocalStore` — a JSON file in `.data/` for local development and testing
+    without credentials. The UI shows a **DEV MODE** badge while it is in use.
+    It is refused in production builds unless explicitly allowed.
+* **AI is a layer, not the database.** Claude interprets text; Nicole OS stores
+  the result in its own database. If Claude is unavailable, the rule-based
+  parser still structures captures, and every saved item is readable without AI.
+
+### One change from the suggested stack
+
+None of substance. Two notes:
+
+* Next.js 16 renamed `middleware.ts` to `proxy.ts`; the auth session refresh
+  lives there.
+* No ORM. The schema is small and lives in SQL migrations; an ORM would add a
+  second source of truth for one maintainer.
+
+---
+
+## 2. Database schema
+
+Full SQL: `supabase/migrations/0001_init.sql`. Every table has `user_id`
+referencing `auth.users`, and RLS policies restrict all access to
+`user_id = auth.uid()`.
+
+| Table | Purpose | Phase |
+|---|---|---|
+| `areas` | The eight life areas (home, money, admin, work, pets, personal, self, projects). Seeded per user. | 1 |
+| `projects` | Personal or work projects, each in one area. | 1 |
+| `captures` | Every raw thing Nicole dumps in — text, voice transcript, later email/sync. **Saved before AI runs** so nothing is lost. Holds the AI extraction JSON and status. | 1 |
+| `items` | Everything actionable: tasks, deadlines, renewals, purchases, follow-ups, commitments, waiting-for, payments (until Phase 2 adds amounts), milestones, risks, decisions. One table with a `kind`, so the dashboard and "what am I forgetting" query one place. | 1 |
+| `memories` | **Fact memory** — things to know, not do ("Mortgage fixed rate ends May 2027"). Optional link to the item that acts on it. | 1 |
+| `events` | Calendar events (time-bound, not a to-do). | 3 |
+| `payments` | Money details for payment items: amount, currency, account, recurrence, confirmation. 1:1 with an `items` row. | 2 |
+| `transactions` | Bank transactions from an Open Banking provider. | 3 |
+| `integrations` | Connection state per provider (gmail, google_calendar, open_banking). Tokens encrypted, server-only. | 3 |
+| `email_items` | Proposed actions detected in Gmail, awaiting accept/reject. | 3 |
+| `imports` | Claude Project Sync imports: raw text, parsed preview, outcome. | 4 |
+| `notifications` | Scheduled / sent reminders with an importance score. | 2–3 |
+
+### Why one `items` table instead of `tasks`, `waiting_for`, `commitments`…
+
+The brief lists many kinds of obligation. They share 90% of their fields (title,
+area, project, due date, status, source, confidence) and they must all appear
+together in Today, Needs Attention and "What am I forgetting?". Separate tables
+would mean unions everywhere and duplicates across tables. Kind-specific detail
+lives in columns that are null for other kinds (`waiting_on`, `requested_on`,
+`follow_up_on`, `promised_to`) or, for money, in the 1:1 `payments` table.
+
+Facts are the exception: they are **not** obligations, so they live in
+`memories`. This enforces the rule "never confuse fact memory and action memory".
+
+### `items` columns
+
+```
+id, user_id, kind, title, notes, area_id, project_id,
+due_date, due_time, priority (low|medium|high|critical), status,
+recurrence (RRULE text, nullable),
+waiting_on, requested_on, follow_up_on, promised_to,
+source_type, source_ref, source_text, capture_id, confidence,
+created_at, updated_at, completed_at
+```
+
+* `kind`: task · deadline · payment · renewal · appointment · purchase ·
+  follow_up · commitment · waiting · milestone · risk · decision
+* `status`: inbox · planned · next · in_progress · waiting · completed · cancelled
+* `source_type`: manual · voice · gmail · calendar · bank · claude_sync ·
+  document · ai_inferred
+
+### Relationships
+
+```
+auth.users 1─* areas 1─* projects
+           1─* captures 1─* items  (capture_id: where an item came from)
+           1─* items *─1 areas, *─1 projects
+           1─* memories *─1 areas, *─1 items (related_item_id)
+           items 1─1 payments (Phase 2)
+```
+
+---
+
+## 3. Data flow — capture
+
+```
+CAPTURE ─▶ UNDERSTAND ─▶ STRUCTURE ─▶ CONFIRM ─▶ REMIND
+```
+
+1. **Capture.** Nicole types or speaks into the + sheet. Voice is transcribed by
+   the browser (Web Speech API) into the text box; transcription and AI
+   processing are separate steps, so she sees and can fix the text first.
+2. `POST /api/capture` **writes the raw text to `captures` first** (status
+   `pending`). If anything after this fails, the capture stays visible in the
+   Inbox as "needs review" — never silently lost. If the phone is offline, the
+   text is queued in `localStorage` and sent when the connection returns.
+3. **Understand.** `lib/ai/extract.ts` sends the text, today's date, Nicole's
+   projects and open items to Claude (structured output, Zod schema). Without
+   an API key, or if Claude fails, `lib/ai/heuristic.ts` does the same job with
+   rules (dates, areas, kinds). The response says which engine was used.
+4. **Validate.** The JSON is re-validated with Zod; areas and projects are
+   matched against real rows; dates are checked to be real dates.
+5. **Duplicate check.** `lib/dedupe.ts` compares each proposed item with open
+   items (token similarity + date proximity). A likely duplicate is shown as
+   "Looks like *X* you already have — update it?" rather than created again.
+6. **Confirm.** The sheet shows the structured result in plain language
+   ("Task · Admin · Tomorrow"). One tap saves. Questions only appear when
+   something genuinely matters (e.g. "Which insurance?" or an ambiguous date).
+   Every field is editable but none is required.
+7. **Save.** `POST /api/capture/:id/confirm` creates items/memories (or merges
+   into the duplicate), sets `source_type`, `source_text`, `capture_id`, and
+   marks the capture `processed`.
+8. **Remind.** Phase 1: the dashboard surfaces items by urgency. Phase 2–3:
+   importance-scored notifications.
+
+---
+
+## 4. Integration architecture (Phases 3–4)
+
+Every integration implements one interface:
+
+```ts
+interface SourceAdapter {
+  id: 'gmail' | 'google_calendar' | 'open_banking' | 'claude_sync';
+  status(): Promise<'connected' | 'needs_attention' | 'not_connected' | 'mock'>;
+  pull(since: Date): Promise<RawSignal[]>;   // emails, events, transactions
+}
+```
+
+Signals become **captures** with a `source_type`, go through the same
+extraction + dedupe pipeline, and land as *proposals* (`email_items`, import
+previews) that Nicole accepts or rejects. Nothing from an integration becomes a
+task without confirmation.
+
+* **Gmail** — Google OAuth, scope `gmail.readonly`. Server-side only; refresh
+  token encrypted in `integrations`. Only messages matching bill / booking /
+  renewal / deadline heuristics are sent to the AI.
+* **Google Calendar** — OAuth, `calendar.readonly` first. Events are stored in
+  `events`, never as tasks.
+* **Open Banking** — through a regulated PSD2 aggregator (e.g. GoCardless Bank
+  Account Data, TrueLayer, Tink). Consent-based, read-only, no bank passwords
+  ever touch Nicole OS or Claude. Bank → provider → Nicole OS → AI summary.
+* **SMS / iMessage** — not available to web apps or normal iOS apps. Nicole OS
+  does not depend on it and does not simulate it.
+* **Work** — no connection to corporate Microsoft 365. Work arrives through
+  manual capture, pasted notes and **Claude Project Sync** (Phase 4).
+
+Until a provider is configured, the Settings page shows it as **Not connected**;
+development mocks will be labelled **MOCK** in the UI.
+
+---
+
+## 5. Security model
+
+* **Auth:** Supabase magic link (email OTP). No passwords stored by Nicole OS.
+  `proxy.ts` refreshes the session cookie and redirects signed-out visitors to
+  `/login`.
+* **Authorisation:** Postgres row-level security on every table
+  (`user_id = auth.uid()`). The server uses the user's session, not a service
+  key, for normal requests — so RLS applies to the API too.
+* **Secrets:** `ANTHROPIC_API_KEY` and future OAuth client secrets are server
+  environment variables only (never `NEXT_PUBLIC_*`). OAuth refresh tokens will
+  be encrypted with `TOKEN_ENCRYPTION_KEY` before storage.
+* **AI boundary:** only the text needed for the task is sent to Claude. No
+  credentials, account numbers or tokens are ever put in prompts. AI output is
+  untrusted input: validated with Zod and matched against real rows before
+  anything is written.
+* **Dev store:** `LocalStore` has no auth and is for a single developer machine.
+  It refuses to run when `NODE_ENV=production` unless
+  `NICOLE_ALLOW_LOCAL_STORE=1` is set deliberately.
+* **Honesty:** integrations that are not connected say so. Sync status is never
+  shown as succeeded when it did not.
+
+---
+
+## 6. Component structure
+
+```
+app/
+  layout.tsx            shell: fonts, manifest, bottom nav, capture FAB
+  page.tsx              Home — command center
+  tasks/page.tsx        Tasks — Today / Upcoming / Waiting / Inbox / Done
+  money/page.tsx        Money — payment items (Phase 2 adds radar)
+  areas/page.tsx        Areas grid;  areas/[slug]/page.tsx
+  projects/[id]/page.tsx
+  ai/page.tsx           Inbox of captures + assistant (Phase 2)
+  settings/page.tsx     Mode, AI engine, integrations status
+  login/page.tsx
+  api/capture/…         capture + confirm
+  api/items/…           update / complete / delete
+  api/projects, api/memories
+components/
+  CaptureSheet.tsx      + button, text/voice, proposal review
+  ItemRow.tsx           tappable row with complete circle
+  ItemSheet.tsx         edit an item
+  Section.tsx, BottomNav.tsx, EmptyState.tsx …
+lib/
+  types.ts              domain types (shared client/server)
+  dates.ts              date helpers in Nicole's timezone
+  store/                Store interface, SupabaseStore, LocalStore, getStore()
+  ai/                   schema.ts, extract.ts (Claude), heuristic.ts, prompt.ts
+  dedupe.ts             duplicate detection
+  views.ts              dashboard grouping (overdue, today, upcoming…)
+supabase/migrations/    SQL schema + RLS
+```
+
+---
+
+## 7. Implementation phases
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 Foundation | Auth, schema, areas, items, projects, memories, quick capture (text + voice), AI classification with fallback, dedupe on capture, dashboard, mobile UI, PWA shell, offline capture queue | **Built** |
+| 2 Personal intelligence | Payments table + Money Radar, recurrence engine, dedicated waiting-for view with follow-ups, what-am-I-forgetting, daily briefing, evening check-in, weekly reset, assistant chat | Next |
+| 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter | Planned |
+| 4 Claude Sync | Import format, parser, preview, dedupe, project sync | Planned |
+| 5 Polish | Motion, empty/loading states, accessibility pass, performance | Planned |

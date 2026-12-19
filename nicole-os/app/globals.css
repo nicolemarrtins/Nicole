@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #faf6f0;
+  --color-cream: #f3ece2;
+  --color-beige: #e8dccb;
+  --color-line: #e6dccd;
+  --color-rose: #c4908b;
+  --color-rose-deep: #a6716c;
+  --color-rose-wash: #f4e6e2;
+  --color-sage: #8fa58a;
+  --color-sage-deep: #6d8468;
+  --color-sage-wash: #e7ede3;
+  --color-lavender: #a99fc0;
+  --color-lavender-wash: #ece8f2;
+  --color-cocoa: #7a6253;
+  --color-choc: #3f2b22;
+  --color-gold: #b39255;
+  --color-gold-wash: #f3ead8;
+
+  --font-serif: var(--font-fraunces), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--font-dm-sans), -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --nav-h: 64px;
+}
+
+html {
+  background: var(--color-ivory);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  color: var(--color-choc);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  overscroll-behavior-y: none;
+}
+
+/* Editorial section label: small caps with a hairline rule */
+.label {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-cocoa);
+}
+
+.hairline {
+  border-color: var(--color-line);
+}
+
+.pb-nav {
+  padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 96px);
+}
+
+.pt-safe {
+  padding-top: max(var(--safe-top), 1rem);
+}
+
+/* Inputs that feel native on iOS: 16px prevents zoom-on-focus */
+.field {
+  width: 100%;
+  font-size: 16px;
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  padding: 0.6rem 0.75rem;
+  color: var(--color-choc);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field:focus {
+  border-color: var(--color-rose);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-rose) 18%, transparent);
+}
+select.field {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-cocoa) 50%),
+    linear-gradient(135deg, var(--color-cocoa) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 2rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: transform 0.1s, background 0.15s, opacity 0.15s;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+.btn-primary {
+  background: var(--color-choc);
+  color: var(--color-ivory);
+}
+.btn-ghost {
+  color: var(--color-cocoa);
+}
+.btn-quiet {
+  background: var(--color-cream);
+  color: var(--color-choc);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-sheet { animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.animate-fade { animation: fade-in 0.2s ease-out; }
+.animate-rise { animation: rise 0.35s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet, .animate-fade, .animate-rise { animation: none; }
+}
+
+/* Thinking shimmer while the AI structures a capture */
+.shimmer {
+  background: linear-gradient(90deg, var(--color-cream) 0%, var(--color-beige) 50%, var(--color-cream) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
