@@ -62,7 +62,7 @@ const now = () => new Date().toISOString();
 function itemDefaults(): Omit<Item, "id" | "title" | "created_at" | "updated_at"> {
   return {
     kind: "task", notes: null, area_id: null, project_id: null, due_date: null, due_time: null,
-    priority: "medium", status: "planned", recurrence: null, waiting_on: null, requested_on: null,
+    priority: "medium", status: "planned", recurrence: null, amount: null, currency: null, waiting_on: null, requested_on: null,
     follow_up_on: null, promised_to: null, source_type: "manual", source_ref: null,
     source_text: null, capture_id: null, confidence: null, completed_at: null,
   };
@@ -112,6 +112,7 @@ export class LocalStore implements Store {
     if (f.status) items = items.filter((i) => f.status!.includes(i.status));
     if (f.areaId) items = items.filter((i) => i.area_id === f.areaId);
     if (f.projectId) items = items.filter((i) => i.project_id === f.projectId);
+    if (f.sourceRef) items = items.filter((i) => i.source_ref === f.sourceRef);
     if (f.completedSince) items = items.filter((i) => i.completed_at && i.completed_at >= f.completedSince!);
     items = [...items].sort(
       (a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || b.created_at.localeCompare(a.created_at),

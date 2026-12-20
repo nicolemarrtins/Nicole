@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isValidISODate, isValidTime } from "@/lib/dates";
-import { ITEM_KINDS, ITEM_STATUSES, PRIORITIES } from "@/lib/types";
+import { ITEM_KINDS, ITEM_STATUSES, PRIORITIES, RECURRENCES } from "@/lib/types";
 
 const date = z.string().refine(isValidISODate, "Invalid date").nullable();
 const time = z.string().refine(isValidTime, "Invalid time").nullable();
@@ -20,6 +20,9 @@ export const ItemFields = z.object({
   requested_on: date,
   follow_up_on: date,
   promised_to: shortText(200),
+  recurrence: z.enum(RECURRENCES).nullable(),
+  amount: z.number().finite().min(-1e9).max(1e9).nullable(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
 });
 
 export const ItemPatchSchema = ItemFields.partial().strict();

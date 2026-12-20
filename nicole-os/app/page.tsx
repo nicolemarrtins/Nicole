@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { longDateLabel } from "@/lib/dates";
+import { longDateLabel, weekdayIndex } from "@/lib/dates";
 import { loadPage } from "@/lib/page";
 import { buildDashboard, greeting } from "@/lib/views";
 import { ItemList } from "@/components/ItemList";
 import { DevBadge, Section } from "@/components/Section";
-import { AskCard, CaptureLine } from "@/components/HomeActions";
+import { AskCard, CaptureLine, RitualCard } from "@/components/HomeActions";
 import { ChevronIcon, GearIcon } from "@/components/Icons";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +65,7 @@ export default async function Home() {
       </p>
 
       <CaptureLine />
+      <RitualCard hour={hour} weekday={weekdayIndex(today)} />
 
       {(attention.length > 0 || pendingCaptures.length > 0) && (
         <Section title="Needs attention" count={attention.length} tone="rose">

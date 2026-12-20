@@ -170,7 +170,7 @@ test("sanitize: invalid dates dropped, known date fills missing one, question re
         {
           type: "renewal", title: "Renew apartment insurance", notes: null, area: "admin", project: "Nope",
           due_date: null, due_time: "25:99", priority: "medium", waiting_on: null, promised_to: null,
-          follow_up_on: "2026-02-31", confidence: 7,
+          follow_up_on: "2026-02-31", amount: null, currency: null, recurrence: null, confidence: 7,
         },
       ],
       questions: [{ item_index: 0, field: "due_date", question: "When is it due?" }, { item_index: 5, field: "other", question: "x" }],
@@ -183,4 +183,50 @@ test("sanitize: invalid dates dropped, known date fills missing one, question re
   assert.equal(out.items[0].project_id, null);
   assert.equal(out.items[0].confidence, 1);
   assert.equal(out.questions.length, 0);
+});
+
+import { parseAmount, parseRecurrence } from "../lib/ai/money";
+import { addMonths, nextOccurrence } from "../lib/recurrence";
+
+test("amounts", () => {
+  assert.deepEqual(parseAmount("pay €120 for insurance")?.amount, 120);
+  assert.equal(parseAmount("Netflix 12,99€ monthly")?.amount, 12.99);
+  assert.equal(parseAmount("rent 1.250,00 eur")?.amount, 1250);
+  assert.equal(parseAmount("$1,200.50 tax")?.currency, "USD");
+  assert.equal(parseAmount("£30 gym")?.currency, "GBP");
+  assert.equal(parseAmount("call at 15:00 on 30/12"), null);
+});
+
+test("recurrence", () => {
+  assert.equal(parseRecurrence("pay rent every month")?.recurrence, "monthly");
+  assert.equal(parseRecurrence("gym fee monthly")?.recurrence, "monthly");
+  assert.equal(parseRecurrence("car insurance annually")?.recurrence, "yearly");
+  assert.equal(parseRecurrence("water plants every friday")?.recurrence, "weekly");
+  assert.equal(parseRecurrence("call bank tomorrow"), null);
+});
+
+test("next occurrence clamps month ends", () => {
+  assert.equal(addMonths("2027-01-31", 1), "2027-02-28");
+  assert.equal(nextOccurrence("2026-12-20", "monthly"), "2027-01-20");
+  assert.equal(nextOccurrence("2026-12-20", "yearly"), "2027-12-20");
+  assert.equal(nextOccurrence("2026-12-20", "biweekly"), "2027-01-03");
+});
+
+test("rules: recurring subscription with amount", () => {
+  const r = rules("Netflix €12.99 every month on the 5th");
+  assert.equal(r.items[0].type, "payment");
+  assert.equal(r.items[0].amount, 12.99);
+  assert.equal(r.items[0].currency, "EUR");
+  assert.equal(r.items[0].recurrence, "monthly");
+  assert.equal(r.items[0].due_date, "2027-01-05");
+  assert.equal(r.items[0].title, "Netflix");
+});
+
+test("rules: rent on the 1st", () => {
+  const r = rules("Pay rent 950 euros on the 1st of every month");
+  assert.equal(r.items[0].type, "payment");
+  assert.equal(r.items[0].amount, 950);
+  assert.equal(r.items[0].due_date, "2027-01-01");
+  assert.equal(r.items[0].recurrence, "monthly");
+  assert.equal(r.items[0].title, "Pay rent");
 });

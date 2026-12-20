@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { relativeLabel } from "@/lib/dates";
+import { formatMoney } from "@/lib/format";
 import { KIND_LABEL, type Area, type Item, type Project } from "@/lib/types";
 import { CheckIcon } from "./Icons";
 import { ItemSheet } from "./ItemSheet";
@@ -29,20 +30,21 @@ export function ItemList({
   const router = useRouter();
   const toast = useToast();
 
-  async function setStatus(item: Item, status: Item["status"]) {
+  async function setStatus(item: Item, status: Item["status"]): Promise<{ next: Item | null }> {
     const res = await fetch(`/api/items/${item.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ status }),
     });
     if (!res.ok) throw new Error("save failed");
+    return res.json();
   }
 
   async function complete(item: Item) {
     setDone((s) => new Set(s).add(item.id));
     try {
-      await setStatus(item, "completed");
-      toast("Done", {
+      const { next } = await setStatus(item, "completed");
+      toast(next?.due_date ? `Done · next one ${relativeLabel(next.due_date, ctx.today)}` : "Done", {
         label: "Undo",
         run: async () => {
           await setStatus(item, item.status);
@@ -97,6 +99,9 @@ function Meta({ item, ctx, showArea }: { item: Item; ctx: ListContext; showArea:
   const late = date && date < ctx.today && item.status !== "completed";
   const parts: React.ReactNode[] = [];
   if (item.kind !== "task") parts.push(<span key="k">{KIND_LABEL[item.kind]}</span>);
+  if (item.amount != null)
+    parts.push(<span key="m" className="font-semibold text-sage-deep">{formatMoney(item.amount, item.currency)}</span>);
+  if (item.recurrence) parts.push(<span key="r" title={`Repeats ${item.recurrence}`}>↻ {item.recurrence}</span>);
   if (date)
     parts.push(
       <span key="d" className={late ? "font-semibold text-rose-deep" : date === ctx.today ? "font-semibold text-choc" : ""}>

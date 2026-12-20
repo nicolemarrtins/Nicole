@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AREA_SLUGS, ITEM_KINDS, PRIORITIES } from "@/lib/types";
+import { AREA_SLUGS, ITEM_KINDS, PRIORITIES, RECURRENCES, type Recurrence } from "@/lib/types";
 
 /** "fact" means fact memory (something to know); every other type is an action item. */
 export const PROPOSAL_TYPES = [...ITEM_KINDS, "fact"] as const;
@@ -24,6 +24,9 @@ export const ExtractionSchema = z.object({
       waiting_on: z.string().nullable(),
       promised_to: z.string().nullable(),
       follow_up_on: z.string().nullable().describe("YYYY-MM-DD"),
+      amount: z.number().nullable().describe("Money amount if stated, else null"),
+      currency: z.string().nullable().describe("ISO 4217 code like EUR, only if amount is stated"),
+      recurrence: z.enum(RECURRENCES).nullable().describe("Only if the text says it repeats"),
       confidence: z.number().describe("0 to 1"),
     }),
   ),
@@ -50,6 +53,9 @@ export interface ProposedItem {
   waiting_on: string | null;
   promised_to: string | null;
   follow_up_on: string | null;
+  amount: number | null;
+  currency: string | null;
+  recurrence: Recurrence | null;
   confidence: number;
   duplicate: { id: string; title: string; due_date: string | null; score: number } | null;
 }
@@ -86,6 +92,9 @@ export const ConfirmSchema = z.object({
         waiting_on: z.string().max(200).nullable().optional(),
         promised_to: z.string().max(200).nullable().optional(),
         follow_up_on: z.string().nullable().optional(),
+        amount: z.number().finite().min(-1e9).max(1e9).nullable().optional(),
+        currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
+        recurrence: z.enum(RECURRENCES).nullable().optional(),
         confidence: z.number().min(0).max(1).nullable().optional(),
       }),
     )

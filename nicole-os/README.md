@@ -8,7 +8,7 @@ files it in the right area of life, checks it isn't a duplicate, and shows it at
 
 Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## What works now (Phase 1)
+## What works now (Phases 1–2)
 
 | | |
 |---|---|
@@ -20,7 +20,12 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | **Facts vs actions** | "Remember that my mortgage fixed rate ends in May 2027" becomes a memory, not a task. |
 | **Home** | Greeting, a one-line summary, then Needs attention, Today, Money, Waiting for, Work, This week, and your areas. Each item appears once. |
 | **Tasks** | Today / Upcoming / Waiting / No date / Done. Tap the circle to complete (with Undo); tap the row to edit. |
-| **Money** | Payments and renewals by urgency (amounts and bank data are later phases). |
+| **Money Radar** | What's due in the next 7 days with known totals, monthly commitments from repeating payments, large payments ahead, recurring subscriptions. "Rent €950 every month on the 1st" is understood as an amount, a currency and a repeat. No financial advice. |
+| **Repeating items** | Daily to yearly. Completing one creates the next; Undo takes it back. |
+| **What am I forgetting?** | Each finding is labelled **Confirmed** (stated in your records), **Possible** (a pattern worth checking) or **Inferred** (a guess, said as one), and says why. |
+| **Briefing, check-in, weekly reset** | Morning briefing, evening check-in (Done / Tomorrow / Another day / Drop it — nothing is completed without your tap) and a weekly reset. Home suggests the right one for the time of day. |
+| **Ask Nicole OS** | "What do I need to pay this month?", "What am I waiting for?", "When is my next insurance payment?" Every answer lists the records it came from. Uses Claude when configured, otherwise built-in rules (and says which). |
+| **Waiting for** | Follow-up dates, "I followed up — remind me again in 3 days", and nudges when a waiting-for has gone quiet. |
 | **Areas & projects** | Home, Money, Admin, Work, Pets, Personal, Self, Projects. Each has open items, projects and memories. Projects show actions, waiting-fors, milestones, risks and decisions. |
 | **PWA** | Installable on iPhone (Share → Add to Home Screen), runs full screen, respects safe areas, has an offline page. |
 | **Auth & security** | Supabase magic link (no passwords). Row-level security on every table. API keys are server-only. |
@@ -32,7 +37,8 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 * **Gmail, Google Calendar, Open Banking, notifications:** not connected (Phase 3). Settings says so.
   The database tables and integration design are ready.
 * **Claude Project Sync:** Phase 4.
-* **Assistant chat, "What am I forgetting?", daily briefing, evening check-in, weekly reset:** Phase 2.
+* **Reminders** appear in the app (Home, briefing, check-in). Push notifications to the phone are Phase 3.
+* **Money** comes only from what you capture; bank balances and transactions need Open Banking (Phase 3).
 * **SMS / iMessage:** not possible for iPhone or web apps. Nicole OS doesn't rely on it.
 
 ## Run it locally
@@ -41,7 +47,7 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 cd nicole-os
 npm install
 npm run dev          # http://localhost:3000 — DEV MODE, rules-only AI
-npm test             # date parsing, rules engine, duplicate detection
+npm test             # date/amount parsing, rules, dedupe, intelligence, assistant
 ```
 
 To use Claude locally, put `ANTHROPIC_API_KEY=...` in `nicole-os/.env.local`.
@@ -53,6 +59,7 @@ To use Claude locally, put `ANTHROPIC_API_KEY=...` in `nicole-os/.env.local`.
 1. Create a project at [supabase.com](https://supabase.com) (choose an EU region if you're in Europe).
 2. In the project, open **SQL Editor**, paste the contents of `supabase/migrations/0001_init.sql`, and run it.
    This creates the tables, row-level security, and the eight areas for each new user.
+   Then run `supabase/migrations/0002_money_recurrence.sql` the same way (amounts and repeating items).
 3. In **Authentication → URL Configuration**, set **Site URL** to your app's address
    (e.g. `https://nicole-os.vercel.app`) and add `https://<your-address>/auth/callback` to **Redirect URLs**.
 4. In **Authentication → Providers → Email**, keep email enabled. Optional: turn off new sign-ups once
@@ -93,6 +100,6 @@ lib/ai/         Claude extraction, rules fallback, date parser, schemas, prompt
 lib/store/      Store interface + Supabase and local (dev) implementations
 lib/dedupe.ts   duplicate detection
 lib/views.ts    dashboard grouping
-supabase/       SQL migration
+supabase/       SQL migrations (run 0001, then 0002)
 tests/          unit tests
 ```

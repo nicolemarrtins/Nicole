@@ -116,9 +116,17 @@ export function parseDate(text: string, today: string): DateMatch {
   else if (take(/\bnext week\b/)) out.date = nextWeekday(today, 1, 1);
   else if (take(/\b(?:by\s+)?(?:the\s+)?end of (?:the\s+)?month\b/)) out.date = endOfMonth(today);
   else if (take(/\b(?:by\s+)?(?:the\s+)?end of (?:the\s+)?week\b/)) out.date = nextWeekday(today, 5, 0);
-  else if ((m = take(/\bon the (\d{1,2})(?:st|nd|rd|th)\b/))) {
+  else if ((m = take(/\b(?:on )?the (\d{1,2})(?:st|nd|rd|th)\b/))) {
+    // "on the 5th" → the next 5th (this month or next), not next year.
     const t = parseISODate(today);
-    out.date = dayMonth(today, Number(m[1]), t.getUTCMonth() + 1);
+    const day = Number(m[1]);
+    const thisMonth = `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(day)}`;
+    if (isValidISODate(thisMonth) && thisMonth >= today) out.date = thisMonth;
+    else {
+      const n = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1));
+      const next = `${n.getUTCFullYear()}-${pad(n.getUTCMonth() + 1)}-${pad(day)}`;
+      out.date = isValidISODate(next) ? next : null;
+    }
   } else if (take(/\bnext month\b/)) {
     const d = parseISODate(today);
     out.approximate = toISODate(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))).slice(0, 7);

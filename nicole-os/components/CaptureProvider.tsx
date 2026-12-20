@@ -136,6 +136,9 @@ function CaptureInner({ children }: { children: React.ReactNode }) {
         waiting_on: d.waiting_on,
         promised_to: d.promised_to,
         follow_up_on: d.type === "waiting" ? d.follow_up_on ?? d.due_date : d.follow_up_on,
+        amount: d.amount != null && Number.isFinite(d.amount) ? d.amount : null,
+        currency: d.amount != null ? d.currency ?? "EUR" : null,
+        recurrence: d.recurrence,
         confidence: d.confidence,
       };
     });
@@ -297,7 +300,9 @@ function ComposeBox({
   const rec = useRef<SpeechRecognitionLike | null>(null);
   const base = useRef("");
 
-  useEffect(() => setVoiceSupported(getRecognition() !== null), []);
+  useEffect(() => {
+    setVoiceSupported(getRecognition() !== null);
+  }, []);
 
   function toggleVoice() {
     if (listening) {

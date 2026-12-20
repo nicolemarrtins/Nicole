@@ -47,6 +47,7 @@ export class SupabaseStore implements Store {
     if (f.status) q = q.in("status", f.status);
     if (f.areaId) q = q.eq("area_id", f.areaId);
     if (f.projectId) q = q.eq("project_id", f.projectId);
+    if (f.sourceRef) q = q.eq("source_ref", f.sourceRef);
     if (f.completedSince) q = q.gte("completed_at", f.completedSince);
     q = q.order("due_date", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false });
     if (f.limit) q = q.limit(f.limit);
@@ -116,5 +117,9 @@ export class SupabaseStore implements Store {
 
 /** Postgres returns time as HH:MM:SS; the app uses HH:MM. */
 function normaliseItem(i: Item): Item {
-  return i.due_time && i.due_time.length > 5 ? { ...i, due_time: i.due_time.slice(0, 5) } : i;
+  const out = { ...i };
+  if (out.due_time && out.due_time.length > 5) out.due_time = out.due_time.slice(0, 5);
+  if (out.amount !== null && out.amount !== undefined) out.amount = Number(out.amount); // numeric may arrive as string
+  if (out.currency) out.currency = out.currency.trim();
+  return out;
 }

@@ -9,6 +9,7 @@ export interface ItemFilter {
   areaId?: string;
   projectId?: string;
   completedSince?: string;   // ISO timestamp
+  sourceRef?: string;
   limit?: number;
 }
 

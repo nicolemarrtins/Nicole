@@ -35,6 +35,13 @@ export const DEFAULT_AREAS: { slug: AreaSlug; name: string; emoji: string }[] = 
   { slug: "projects", name: "Projects", emoji: "📚" },
 ];
 
+export const RECURRENCES = ["daily", "weekly", "biweekly", "monthly", "quarterly", "yearly"] as const;
+export type Recurrence = (typeof RECURRENCES)[number];
+export const RECURRENCE_LABEL: Record<Recurrence, string> = {
+  daily: "Every day", weekly: "Every week", biweekly: "Every 2 weeks", monthly: "Every month",
+  quarterly: "Every 3 months", yearly: "Every year",
+};
+
 export interface Area {
   id: string;
   slug: AreaSlug;
@@ -65,7 +72,9 @@ export interface Item {
   due_time: string | null; // HH:MM
   priority: Priority;
   status: ItemStatus;
-  recurrence: string | null;
+  recurrence: Recurrence | null;
+  amount: number | null;
+  currency: string | null; // ISO 4217, e.g. EUR
   waiting_on: string | null;
   requested_on: string | null;
   follow_up_on: string | null;

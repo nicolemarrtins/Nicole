@@ -1,6 +1,7 @@
 "use client";
 
-import { KIND_LABEL, type AreaSlug } from "@/lib/types";
+import { KIND_LABEL, RECURRENCES, RECURRENCE_LABEL, type AreaSlug } from "@/lib/types";
+import { CURRENCIES } from "@/lib/format";
 import { PROPOSAL_TYPES, type Proposal, type ProposalType, type ProposedItem } from "@/lib/ai/schema";
 import type { Meta } from "./useMeta";
 import { CloseIcon } from "./Icons";
@@ -167,6 +168,27 @@ export function ProposalReview({
                   value={d.due_time ?? ""}
                   onChange={(e) => update(i, { due_time: e.target.value || null })}
                 />
+              )}
+              {(["payment", "renewal"].includes(d.type) || d.amount != null) && (
+                <div className="flex gap-1.5">
+                  <input
+                    aria-label="Amount" type="number" inputMode="decimal" step="0.01" placeholder="Amount"
+                    className="field text-sm" value={d.amount ?? ""}
+                    onChange={(e) => update(i, { amount: e.target.value === "" ? null : Number(e.target.value), currency: d.currency ?? "EUR" })}
+                  />
+                  <select aria-label="Currency" className="field w-20 shrink-0 text-sm" value={d.currency ?? "EUR"} onChange={(e) => update(i, { currency: e.target.value })}>
+                    {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </div>
+              )}
+              {!isFact && (d.recurrence || ["payment", "renewal"].includes(d.type)) && (
+                <select
+                  aria-label="Repeats" className="field text-sm" value={d.recurrence ?? ""}
+                  onChange={(e) => update(i, { recurrence: (e.target.value || null) as DraftItem["recurrence"] })}
+                >
+                  <option value="">Doesn&apos;t repeat</option>
+                  {RECURRENCES.map((r) => <option key={r} value={r}>{RECURRENCE_LABEL[r]}</option>)}
+                </select>
               )}
               {d.type === "waiting" && (
                 <input

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { isValidISODate, isValidTime } from "@/lib/dates";
 import { findDuplicate, tokens } from "@/lib/dedupe";
-import { AREA_SLUGS, PRIORITIES, type Area, type AreaSlug, type Item, type Memory, type Project } from "@/lib/types";
+import { AREA_SLUGS, PRIORITIES, RECURRENCES, type Area, type AreaSlug, type Item, type Memory, type Project } from "@/lib/types";
 import { heuristicExtract } from "./heuristic";
 import { EXTRACTION_SYSTEM, extractionUserMessage } from "./prompt";
 import { ExtractionSchema, PROPOSAL_TYPES, type Extraction, type Proposal, type ProposedItem } from "./schema";
@@ -81,6 +81,9 @@ export function sanitizeExtraction(raw: Extraction, ctx: ExtractContext): Pick<P
       waiting_on: r.waiting_on?.trim() || null,
       promised_to: r.promised_to?.trim() || null,
       follow_up_on: isValidISODate(r.follow_up_on) ? r.follow_up_on : null,
+      amount: typeof r.amount === "number" && Number.isFinite(r.amount) && Math.abs(r.amount) < 1e9 ? Math.round(r.amount * 100) / 100 : null,
+      currency: r.amount !== null && r.currency && /^[A-Za-z]{3}$/.test(r.currency.trim()) ? r.currency.trim().toUpperCase() : null,
+      recurrence: r.recurrence && (RECURRENCES as readonly string[]).includes(r.recurrence) ? r.recurrence : null,
       confidence: Math.max(0, Math.min(1, Number.isFinite(r.confidence) ? r.confidence : 0.5)),
       duplicate: null,
     };

@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ITEM_KINDS, ITEM_STATUSES, KIND_LABEL, PRIORITIES, STATUS_LABEL, type Item } from "@/lib/types";
+import { addDays } from "@/lib/dates";
+import { CURRENCIES } from "@/lib/format";
+import { ITEM_KINDS, ITEM_STATUSES, KIND_LABEL, PRIORITIES, RECURRENCES, RECURRENCE_LABEL, STATUS_LABEL, type Item } from "@/lib/types";
 import { CloseIcon } from "./Icons";
 import type { ListContext } from "./ItemList";
 import { useToast } from "./Toast";
@@ -32,6 +34,9 @@ export function ItemSheet({ item, ctx, onClose }: { item: Item; ctx: ListContext
       kind: f.kind, title: f.title.trim() || item.title, notes: f.notes || null, area_id: f.area_id, project_id: f.project_id,
       due_date: f.due_date || null, due_time: f.due_time || null, priority: f.priority, status: f.status,
       waiting_on: f.waiting_on || null, follow_up_on: f.follow_up_on || null, promised_to: f.promised_to || null,
+      recurrence: f.recurrence || null,
+      amount: f.amount === null || Number.isNaN(f.amount) ? null : f.amount,
+      currency: f.amount === null ? null : f.currency || "EUR",
     };
     const res = await fetch(`/api/items/${item.id}`, {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(patch),
@@ -43,6 +48,20 @@ export function ItemSheet({ item, ctx, onClose }: { item: Item; ctx: ListContext
       return;
     }
     onClose();
+    router.refresh();
+  }
+
+  /** Waiting items: "I chased them" → remind again in 3 days. */
+  async function nudged() {
+    const next = addDays(ctx.today, 3);
+    const notes = [item.notes, `Followed up ${ctx.today}`].filter(Boolean).join("\n");
+    const res = await fetch(`/api/items/${item.id}`, {
+      method: "PATCH", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ follow_up_on: next, notes }),
+    });
+    if (!res.ok) return toast("Couldn't save");
+    onClose();
+    toast("Noted — I'll remind you again in 3 days");
     router.refresh();
   }
 
@@ -114,6 +133,25 @@ export function ItemSheet({ item, ctx, onClose }: { item: Item; ctx: ListContext
                 </Field>
               </>
             )}
+            <Field label="Repeats">
+              <select className="field" value={f.recurrence ?? ""} onChange={(e) => set("recurrence", (e.target.value || null) as Item["recurrence"])}>
+                <option value="">Doesn&apos;t repeat</option>
+                {RECURRENCES.map((r) => <option key={r} value={r}>{RECURRENCE_LABEL[r]}</option>)}
+              </select>
+            </Field>
+            {(["payment", "renewal", "purchase"].includes(f.kind) || f.amount != null) && (
+              <Field label="Amount">
+                <div className="flex gap-1.5">
+                  <input
+                    type="number" inputMode="decimal" step="0.01" className="field" value={f.amount ?? ""}
+                    onChange={(e) => set("amount", e.target.value === "" ? null : Number(e.target.value))}
+                  />
+                  <select className="field w-24 shrink-0" value={f.currency ?? "EUR"} onChange={(e) => set("currency", e.target.value)}>
+                    {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </div>
+              </Field>
+            )}
             {f.kind === "commitment" && (
               <Field label="Promised to">
                 <input className="field" value={f.promised_to ?? ""} onChange={(e) => set("promised_to", e.target.value)} />
@@ -123,6 +161,11 @@ export function ItemSheet({ item, ctx, onClose }: { item: Item; ctx: ListContext
           <Field label="Notes">
             <textarea className="field min-h-20" value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
           </Field>
+          {(item.kind === "waiting" || item.status === "waiting") && item.status !== "completed" && (
+            <button type="button" className="btn btn-quiet w-full" onClick={nudged}>
+              I followed up — remind me again in 3 days
+            </button>
+          )}
           <div className="rounded-lg bg-cream/60 p-3 text-xs text-cocoa">
             <span className="label">Source</span>
             <p className="mt-1">

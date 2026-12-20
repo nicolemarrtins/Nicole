@@ -1,5 +1,6 @@
 import type { AreaSlug, Priority, Project } from "@/lib/types";
 import { parseDate } from "./dateparse";
+import { parseAmount, parseRecurrence } from "./money";
 import type { Extraction, ProposalType } from "./schema";
 
 /**
@@ -152,7 +153,15 @@ export function heuristicExtract(
     const kind = isFact ? { type: "fact" as const, hit: true } : detectKind(lower);
     // A promise to a person with no other signal belongs to Personal.
     if (kind.type === "commitment" && !area.area) Object.assign(area, { area: "personal", hit: true });
-    const when = parseDate(body, today);
+    const money = isFact ? null : parseAmount(body);
+    const repeat = isFact ? null : parseRecurrence(body);
+    // Amount phrases ("€12.99") must not be read as times or dates.
+    const when = parseDate(money ? stripPhrases(body, [money.matched]) : body, today);
+    if (money && repeat && kind.type === "task") Object.assign(kind, { type: "payment", hit: true });
+    // A payment with no other area signal belongs to Money.
+    if (!area.area && (kind.type === "payment" || (money && kind.type !== "fact"))) Object.assign(area, { area: "money", hit: true });
+    if (money && kind.type === "task" && /\b(owe|costs?|fee|subscription|rent)\b/.test(lower))
+      Object.assign(kind, { type: "payment", hit: true });
 
     // ── title ──
     let title = body;
@@ -176,7 +185,7 @@ export function heuristicExtract(
       }
     }
 
-    if (!isFact) title = stripPhrases(title, when.matched);
+    if (!isFact) title = stripPhrases(title, [...when.matched, ...(money ? [money.matched] : []), ...(repeat ? [repeat.matched] : [])]);
     // "…, follow up Monday" is scheduling, not part of the title.
     title = title.replace(/(?:,|\band\b)?\s*(?:follow[- ]up|chase(?: them)?)\s*[,.]?\s*$/i, "");
     title = capitalise(clean(title.replace(/^i\s+/i, "")));
@@ -206,6 +215,9 @@ export function heuristicExtract(
       waiting_on,
       promised_to,
       follow_up_on: kind.type === "waiting" ? when.date : null,
+      amount: money?.amount ?? null,
+      currency: money?.currency ?? null,
+      recurrence: repeat?.recurrence ?? null,
       confidence,
     });
 

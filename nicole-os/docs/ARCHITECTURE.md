@@ -58,7 +58,7 @@ None of substance. Two notes:
 
 ## 2. Database schema
 
-Full SQL: `supabase/migrations/0001_init.sql`. Every table has `user_id`
+Full SQL: `supabase/migrations/0001_init.sql` and `0002_money_recurrence.sql` (run in order). Every table has `user_id`
 referencing `auth.users`, and RLS policies restrict all access to
 `user_id = auth.uid()`.
 
@@ -67,10 +67,9 @@ referencing `auth.users`, and RLS policies restrict all access to
 | `areas` | The eight life areas (home, money, admin, work, pets, personal, self, projects). Seeded per user. | 1 |
 | `projects` | Personal or work projects, each in one area. | 1 |
 | `captures` | Every raw thing Nicole dumps in — text, voice transcript, later email/sync. **Saved before AI runs** so nothing is lost. Holds the AI extraction JSON and status. | 1 |
-| `items` | Everything actionable: tasks, deadlines, renewals, purchases, follow-ups, commitments, waiting-for, payments (until Phase 2 adds amounts), milestones, risks, decisions. One table with a `kind`, so the dashboard and "what am I forgetting" query one place. | 1 |
+| `items` | Everything actionable: tasks, deadlines, renewals, purchases, follow-ups, commitments, waiting-for, payments (with `amount` and `currency`), milestones, risks, decisions. One table with a `kind`, so the dashboard and "what am I forgetting" query one place. | 1 |
 | `memories` | **Fact memory** — things to know, not do ("Mortgage fixed rate ends May 2027"). Optional link to the item that acts on it. | 1 |
 | `events` | Calendar events (time-bound, not a to-do). | 3 |
-| `payments` | Money details for payment items: amount, currency, account, recurrence, confirmation. 1:1 with an `items` row. | 2 |
 | `transactions` | Bank transactions from an Open Banking provider. | 3 |
 | `integrations` | Connection state per provider (gmail, google_calendar, open_banking). Tokens encrypted, server-only. | 3 |
 | `email_items` | Proposed actions detected in Gmail, awaiting accept/reject. | 3 |
@@ -84,7 +83,11 @@ area, project, due date, status, source, confidence) and they must all appear
 together in Today, Needs Attention and "What am I forgetting?". Separate tables
 would mean unions everywhere and duplicates across tables. Kind-specific detail
 lives in columns that are null for other kinds (`waiting_on`, `requested_on`,
-`follow_up_on`, `promised_to`) or, for money, in the 1:1 `payments` table.
+`follow_up_on`, `promised_to`, `amount`, `currency`).
+
+Phase 1 planned a separate 1:1 `payments` table. Phase 2 dropped it (migration
+`0002`): an amount and currency on the item itself was all that was needed, and
+one table keeps "what do I pay this week?" a single query.
 
 Facts are the exception: they are **not** obligations, so they live in
 `memories`. This enforces the rule "never confuse fact memory and action memory".
@@ -94,7 +97,8 @@ Facts are the exception: they are **not** obligations, so they live in
 ```
 id, user_id, kind, title, notes, area_id, project_id,
 due_date, due_time, priority (low|medium|high|critical), status,
-recurrence (RRULE text, nullable),
+recurrence (daily|weekly|biweekly|monthly|quarterly|yearly, nullable),
+amount numeric(12,2), currency char(3),
 waiting_on, requested_on, follow_up_on, promised_to,
 source_type, source_ref, source_text, capture_id, confidence,
 created_at, updated_at, completed_at
@@ -113,7 +117,7 @@ auth.users 1─* areas 1─* projects
            1─* captures 1─* items  (capture_id: where an item came from)
            1─* items *─1 areas, *─1 projects
            1─* memories *─1 areas, *─1 items (related_item_id)
-           items 1─1 payments (Phase 2)
+           items 1─* items (source_ref "recurrence:<id>": the next occurrence)
 ```
 
 ---
@@ -147,8 +151,10 @@ CAPTURE ─▶ UNDERSTAND ─▶ STRUCTURE ─▶ CONFIRM ─▶ REMIND
 7. **Save.** `POST /api/capture/:id/confirm` creates items/memories (or merges
    into the duplicate), sets `source_type`, `source_text`, `capture_id`, and
    marks the capture `processed`.
-8. **Remind.** Phase 1: the dashboard surfaces items by urgency. Phase 2–3:
-   importance-scored notifications.
+8. **Remind.** The dashboard, daily briefing, evening check-in, weekly reset and
+   "What am I forgetting?" surface items by an importance score
+   (`lib/intelligence.ts`). Push notifications arrive in Phase 3 and will use the
+   same score, interrupting only above `INTERRUPT_THRESHOLD`.
 
 ---
 
@@ -217,15 +223,20 @@ app/
   layout.tsx            shell: fonts, manifest, bottom nav, capture FAB
   page.tsx              Home — command center
   tasks/page.tsx        Tasks — Today / Upcoming / Waiting / Inbox / Done
-  money/page.tsx        Money — payment items (Phase 2 adds radar)
+  money/page.tsx        Money Radar — next 7 days, monthly commitments, large payments, recurring
   areas/page.tsx        Areas grid;  areas/[slug]/page.tsx
   projects/[id]/page.tsx
-  ai/page.tsx           Inbox of captures + assistant (Phase 2)
+  ai/page.tsx           Ask Nicole OS (assistant with sources), capture inbox, memories
+  forgetting/page.tsx   What am I forgetting? (CONFIRMED / POSSIBLE / INFERRED)
+  briefing/page.tsx     Daily briefing
+  checkin/page.tsx      Evening check-in (never completes anything without a tap)
+  week/page.tsx         Weekly reset
   settings/page.tsx     Mode, AI engine, integrations status
   login/page.tsx
   api/capture/…         capture + confirm
   api/items/…           update / complete / delete
   api/projects, api/memories
+  api/ask               assistant: Claude with cited ids, or rules
 components/
   CaptureSheet.tsx      + button, text/voice, proposal review
   ItemRow.tsx           tappable row with complete circle
@@ -238,6 +249,10 @@ lib/
   ai/                   schema.ts, extract.ts (Claude), heuristic.ts, prompt.ts
   dedupe.ts             duplicate detection
   views.ts              dashboard grouping (overdue, today, upcoming…)
+  intelligence.ts       importance, what-am-I-forgetting, briefing, weekly reset, money radar
+  recurrence.ts         next occurrence of a repeating item
+  ai/assistant.ts       answers with sources (Claude, or rules)
+  ai/money.ts           amount and recurrence parsing
 supabase/migrations/    SQL schema + RLS
 ```
 
@@ -248,7 +263,7 @@ supabase/migrations/    SQL schema + RLS
 | Phase | Scope | State |
 |---|---|---|
 | 1 Foundation | Auth, schema, areas, items, projects, memories, quick capture (text + voice), AI classification with fallback, dedupe on capture, dashboard, mobile UI, PWA shell, offline capture queue | **Built** |
-| 2 Personal intelligence | Payments table + Money Radar, recurrence engine, dedicated waiting-for view with follow-ups, what-am-I-forgetting, daily briefing, evening check-in, weekly reset, assistant chat | Next |
-| 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter | Planned |
+| 2 Personal intelligence | Amounts + Money Radar, recurrence (completing spawns the next one, Undo removes it), waiting-for follow-ups, what-am-I-forgetting, daily briefing, evening check-in, weekly reset, assistant with sources | **Built** |
+| 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter | Next |
 | 4 Claude Sync | Import format, parser, preview, dedupe, project sync | Planned |
 | 5 Polish | Motion, empty/loading states, accessibility pass, performance | Planned |

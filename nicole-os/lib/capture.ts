@@ -92,6 +92,11 @@ export async function confirmCapture(store: Store, capture: Capture, input: Conf
         if (!existing.waiting_on && it.waiting_on) patch.waiting_on = it.waiting_on;
         if (!existing.promised_to && it.promised_to) patch.promised_to = it.promised_to;
         if (follow) patch.follow_up_on = follow;
+        if (existing.amount == null && it.amount != null) {
+          patch.amount = it.amount;
+          patch.currency = it.currency ?? null;
+        }
+        if (!existing.recurrence && it.recurrence) patch.recurrence = it.recurrence;
         if (existing.status === "inbox" && due) patch.status = "planned";
         merged.push(await store.updateItem(existing.id, patch));
         continue;
@@ -114,6 +119,9 @@ export async function confirmCapture(store: Store, capture: Capture, input: Conf
         requested_on: it.type === "waiting" ? capture.created_at.slice(0, 10) : null,
         follow_up_on: follow,
         promised_to: it.promised_to ?? null,
+        amount: it.amount ?? null,
+        currency: it.amount != null ? it.currency ?? null : null,
+        recurrence: it.recurrence ?? null,
         source_type: capture.source_type,
         source_text: capture.raw_text,
         capture_id: capture.id,

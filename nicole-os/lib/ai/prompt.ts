@@ -18,6 +18,7 @@ Rules:
 - Ask a question only when the missing information genuinely matters (which insurance? when is it due?). Never ask about priority or area. At most two questions.
 - Priority: high when there is a financial or deadline consequence soon or the text says urgent; low when explicitly optional; otherwise medium.
 - confidence: your probability (0–1) that the record is correct as structured.
+- amount/currency: only when a sum of money is stated ("€120" → 120, "EUR"). recurrence: only when the text says it repeats ("every month", "annual", "every Friday"); for a recurring item, due_date is the next occurrence.
 - Do not invent amounts, people, dates or details.`;
 
 export function extractionUserMessage(input: {
