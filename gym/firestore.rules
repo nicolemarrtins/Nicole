@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada grupo vive en /grupos/<código>. Solo entra quien tiene el link de invitación con ese código.
+    match /grupos/{grupo}/{documento=**} {
+      allow read, write: if request.auth != null && grupo.size() >= 12;
+    }
+  }
+}

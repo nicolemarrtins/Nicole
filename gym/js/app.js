@@ -51,7 +51,7 @@
 
   /* ---------- nube ---------- */
   const cloud = { db: null, state: "local" };
-  let cfgT = null, cfgBusy = Promise.resolve();
+  let cfgT = null, cfgBusy = Promise.resolve(), pushAfterJoin = false;
   function pushCfg() {
     if (!cloud.db || cloud.state === "readonly") return;
     clearTimeout(cfgT);
@@ -61,7 +61,7 @@
     }, 700);
   }
   function cloudFail(e) {
-    if (e && e.code === "invalid_argument") { cloud.state = "readonly"; drawSync(); toast("Sin permiso para guardar en la nube: se guarda en este teléfono"); }
+    if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) { cloud.state = "readonly"; drawSync(); toast("Sin permiso para guardar en la nube: se guarda en este teléfono"); }
     else if (e && e.code === "quota_exceeded") toast("La nube está llena: borren sesiones antiguas");
   }
   async function putDoc(col, item) {
@@ -84,23 +84,73 @@
     const ids = new Set(remote.map((s) => s.id));
     return remote.concat(list.filter((s) => s.local && !ids.has(s.id)));
   }
+  function attach(db) {
+    cloud.db = db; cloud.state = "loading"; drawSync();
+    const timer = setTimeout(() => { if (cloud.state === "loading") { cloud.state = "slow"; drawSync(); } }, 10000);
+    const err = (e) => { clearTimeout(timer); if (e && e.code === "permission-denied") { cloud.state = "readonly"; drawSync(); } else if (cloud.state === "loading" || cloud.state === "slow") { cloud.state = "local"; drawSync(); } };
+    db.doc("app/config").onSnapshot((snap) => {
+      if (snap.exists) { const d = snap.data(); if (d.people) S.people = clone(d.people); if (d.start) S.start = d.start; if (d.safety) S.safety = clone(d.safety); saveLocal(); refresh(); }
+    }, err);
+    db.collection("sessions").onSnapshot((snap) => {
+      S.sessions = merge(snap, S.sessions);
+      if (!snap.metadata.fromCache && (cloud.state === "loading" || cloud.state === "slow")) {
+        clearTimeout(timer); cloud.state = "cloud"; drawSync();
+        if (pushAfterJoin) { pushAfterJoin = false; pushCfg(); }
+        if (S.sessions.some((x) => x.local) || S.measures.some((x) => x.local)) uploadLocal();
+      }
+      saveLocal(); refresh();
+    }, err);
+    db.collection("measures").onSnapshot((snap) => { S.measures = merge(snap, S.measures); saveLocal(); refresh(); }, err);
+  }
+  async function uploadLocal() {
+    for (const s of S.sessions.filter((x) => x.local)) await putDoc("sessions", s);
+    for (const m of S.measures.filter((x) => x.local)) await putDoc("measures", m);
+    refresh();
+  }
+
+  /* Firebase (para el link normal): el grupo se guarda en este teléfono y viaja en el link de invitación (?g=...) */
+  const GROUP = "lastres-group";
+  const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
+  function group() { try { return localStorage.getItem(GROUP) || ""; } catch (e) { return ""; } }
+  function setGroup(g) { try { if (g) localStorage.setItem(GROUP, g); else localStorage.removeItem(GROUP); } catch (e) {} }
+  function readInvite() {
+    try {
+      const q = new URLSearchParams(location.search), g = (q.get("g") || "").replace(/[^a-z0-9]/gi, "");
+      if (g.length >= 12) { setGroup(g); q.delete("g"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+    } catch (e) {}
+  }
+  const inviteLink = () => location.origin + location.pathname + "?g=" + group();
+  function script(src) { return new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); }); }
+  function fsWrap(fs, pre) {
+    const col = (p) => {
+      const c = fs.collection(pre + p);
+      return { onSnapshot: (next, err) => c.onSnapshot({ includeMetadataChanges: true }, next, err) };
+    };
+    const doc = (p) => {
+      const d = fs.doc(pre + p);
+      return { set: (b) => d.set(b), update: (b) => d.update(b), delete: () => d.delete(), onSnapshot: (next, err) => d.onSnapshot({ includeMetadataChanges: true }, next, err) };
+    };
+    return { doc: doc, collection: col };
+  }
+  async function startFirebase() {
+    const cfg = window.FIREBASE_CONFIG, g = group();
+    if (!cfg || !cfg.apiKey || g.length < 12) return;
+    cloud.state = "loading"; drawSync();
+    try {
+      if (!window.firebase) { await script(FB + "firebase-app-compat.js"); await Promise.all([script(FB + "firebase-auth-compat.js"), script(FB + "firebase-firestore-compat.js")]); }
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+      const fs = app.firestore();
+      try { await fs.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
+      await app.auth().signInAnonymously();
+      attach(fsWrap(fs, "grupos/" + g + "/"));
+    } catch (e) { cloud.state = "local"; drawSync(); }
+  }
   function startCloud() {
-    if (!(window.claude && window.claude.use)) return;
-    window.claude.use("db").then((db) => {
-      if (!db) return;
-      cloud.db = db; cloud.state = "loading"; drawSync();
-      const timer = setTimeout(() => { if (cloud.state === "loading") { cloud.state = "slow"; drawSync(); } }, 10000);
-      const err = (e) => { clearTimeout(timer); if (cloud.state === "loading" || cloud.state === "slow") { cloud.state = "local"; drawSync(); } };
-      db.doc("app/config").onSnapshot((snap) => {
-        if (snap.exists) { const d = snap.data(); if (d.people) S.people = clone(d.people); if (d.start) S.start = d.start; if (d.safety) S.safety = clone(d.safety); saveLocal(); refresh(); }
-      }, err);
-      db.collection("sessions").onSnapshot((snap) => {
-        S.sessions = merge(snap, S.sessions);
-        if (!snap.metadata.fromCache && (cloud.state === "loading" || cloud.state === "slow")) { clearTimeout(timer); cloud.state = "cloud"; drawSync(); }
-        saveLocal(); refresh();
-      }, err);
-      db.collection("measures").onSnapshot((snap) => { S.measures = merge(snap, S.measures); saveLocal(); refresh(); }, err);
-    }).catch(() => {});
+    if (window.claude && window.claude.use) {
+      window.claude.use("db").then((db) => { if (db) attach(db); }).catch(() => {});
+      return;
+    }
+    startFirebase();
   }
   function drawSync() {
     const el = $("#sync");
@@ -418,9 +468,16 @@
   function viewAjustes() {
     const localN = S.sessions.filter((s) => s.local).length + S.measures.filter((m) => m.local).length;
     let h = '<section class="band"><div class="wrap narrow"><h1>Ajustes</h1>';
-    h += '<div class="card"><h3>Dónde se guarda</h3><p><span class="syncdot" data-s="' + cloud.state + '"></span> ' + ({ local: "Solo en este teléfono", loading: "Conectando con la nube…", slow: "La nube aún no responde", cloud: "En la nube: lo ven las tres", readonly: "Puedes ver, pero no guardar en la nube" }[cloud.state]) + ".</p>" +
-      (cloud.db ? '<p class="small soft">Cada una abre el mismo link con su cuenta de Claude y elige su nombre.</p>' : '<p class="small soft">Ábranla desde el link de Claude para que el progreso se guarde en la nube y lo vean las tres.</p>') +
-      (cloud.db && localN && cloud.state === "cloud" ? '<button type="button" class="btn small berry" data-act="upload">Subir ' + localN + " registros de este teléfono</button>" : "") + "</div>";
+    const fb = !(window.claude && window.claude.use) && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey;
+    h += '<div class="card"><h3>Dónde se guarda</h3><p><span class="syncdot" data-s="' + cloud.state + '"></span> ' + ({ local: "Solo en este teléfono", loading: "Conectando con la nube…", slow: "La nube aún no responde", cloud: "En la nube: lo ven las tres", readonly: "Puedes ver, pero no guardar en la nube" }[cloud.state]) + ".</p>";
+    if (fb && group()) {
+      h += '<p class="small soft">Para que tus hermanas entren al mismo grupo, mándales este link. Ábranlo una vez en su teléfono y listo.</p><textarea id="inv" rows="2" readonly>' + esc(inviteLink()) + '</textarea><div class="row" style="margin-top:8px"><button type="button" class="btn small berry" data-act="copyinv">Copiar link de invitación</button><button type="button" class="btn small ghost" data-act="leave">Salir del grupo</button></div>';
+    } else if (fb) {
+      h += '<p class="small soft">Creen un grupo una sola vez (una de las tres) y compartan el link de invitación con las otras dos. Si ya les mandaron uno, ábranlo.</p><button type="button" class="btn small berry" data-act="newgroup">Crear grupo de las tres</button>' +
+        '<label class="field" style="margin-top:12px"><span>…o pega aquí el link de invitación</span><input id="joinlink" placeholder="https://…?g=…"></label><button type="button" class="btn small ghost" data-act="join">Unirme</button>';
+    } else if (cloud.db) h += '<p class="small soft">Cada una abre el mismo link con su cuenta de Claude y elige su nombre.</p>';
+    if (cloud.db && localN && cloud.state === "cloud") h += '<button type="button" class="btn small berry" data-act="upload">Subir ' + localN + " registros de este teléfono</button>";
+    h += "</div>";
     h += '<div class="card sec"><h3>Las tres</h3>' + S.people.map((p, i) =>
       '<div class="two"><label class="field"><span>Nombre ' + (i + 1) + '</span><input id="pn' + i + '" data-act="pname" data-i="' + i + '" value="' + esc(p.name) + '"></label>' +
       '<label class="field"><span>Plan</span><select id="pp' + i + '" data-act="pplan" data-i="' + i + '"><option value="fuerza"' + (p.plan === "fuerza" ? " selected" : "") + '>Fuerza</option><option value="suave"' + (p.plan === "suave" ? " selected" : "") + ">Suave (adaptado)</option></select></label></div>").join("") + "</div>";
@@ -536,6 +593,25 @@
       } catch (e) { toast("Ese texto no es una copia válida"); }
       return;
     }
+    if (a === "newgroup") {
+      const g = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
+      setGroup(g); pushAfterJoin = true; startFirebase().then(() => render(true)); render(true); toast("Grupo creado. Copia el link de invitación."); return;
+    }
+    if (a === "join") {
+      const m = ($("#joinlink").value.match(/[?&]g=([a-z0-9]{12,})/i) || [])[1];
+      if (!m) { toast("Ese link no tiene código de grupo"); return; }
+      setGroup(m); startFirebase().then(() => render(true)); render(true); toast("Conectando con el grupo…"); return;
+    }
+    if (a === "leave") {
+      if (b.dataset.sure) { setGroup(""); location.reload(); }
+      else { b.dataset.sure = "1"; b.textContent = "Toca otra vez para salir"; }
+      return;
+    }
+    if (a === "copyinv") {
+      const t = $("#inv"); t.select();
+      try { navigator.clipboard.writeText(t.value).then(() => toast("Link copiado: mándalo por WhatsApp"), () => toast("Selecciona el link y cópialo")); } catch (e) { toast("Selecciona el link y cópialo"); }
+      return;
+    }
     if (a === "upload") {
       const ss = S.sessions.filter((s) => s.local), mm = S.measures.filter((m) => m.local);
       b.disabled = true; b.textContent = "Subiendo…";
@@ -569,6 +645,7 @@
   });
 
   /* ---------- arranque ---------- */
+  readInvite();
   load();
   drawSync();
   route();
