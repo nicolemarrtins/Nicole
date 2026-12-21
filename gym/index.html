@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Las Tres gym</title>
-<meta name="claude:search" content="Una app de gimnasio en español para tres personas que empiezan: un programa de 12 semanas con dos planes, uno de fuerza y cardio para tonificar y otro suave con descansos integrados y un semáforo de energía. Registras pesos y repeticiones serie a serie, con cronómetro de descanso, sugerencias para subir peso, progreso y una guía para aprender las máquinas. Rosa frambuesa con acento lima, tipo tracker de entrenamiento o diario de gym.">
+<meta name="claude:search" content="Una app de gimnasio en español para tres personas que empiezan: un programa de 12 semanas con dos planes, uno de fuerza y cardio para tonificar y otro suave con descansos integrados y un semáforo de energía. Registras pesos y repeticiones serie a serie, con cronómetro de descanso, sugerencias para subir peso, progreso y una guía para aprender las máquinas. Cada ejercicio tiene una ilustración animada del movimiento y una sesión guiada paso a paso. Rosa frambuesa con acento lima, tipo tracker de entrenamiento o diario de gym.">
+<link rel="artifact-thumbnail" href="thumb.png">
 <meta name="description" content="Nuestro programa de gimnasio de 12 semanas: dos planes, registro de pesos, descansos cronometrados y guía.">
 <meta name="theme-color" content="#a3124a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -21,8 +22,9 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#hoy">Las Tres</a>
-  <div class="who" id="who" role="tablist" aria-label="¿Quién entrena?"></div>
+  <a class="brand" href="#hoy"><svg viewBox="0 0 512 512" aria-hidden="true"><rect x="120" y="238" width="272" height="36" rx="18" fill="#ffd7e3"/><rect x="72" y="166" width="70" height="180" rx="24" fill="#2a0a18"/><rect x="136" y="190" width="40" height="132" rx="14" fill="#d8ff3e"/><rect x="370" y="166" width="70" height="180" rx="24" fill="#2a0a18"/><rect x="336" y="190" width="40" height="132" rx="14" fill="#d8ff3e"/></svg>Las Tres</a>
+  <span class="sync" id="sync" data-s="local">En este teléfono</span>
+  <div class="who" id="who"></div>
 </header>
 <main id="main" tabindex="-1"><p class="loading">Cargando el plan…</p></main>
 <nav class="tabbar" aria-label="Secciones">
@@ -41,8 +43,10 @@
     <button type="button" id="rest-skip">Listo</button>
   </div>
 </div>
+<div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="js/data.js"></script>
+<script src="js/figures.js"></script>
 <script src="js/app.js"></script>
 <script>
 try { if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
