@@ -4,6 +4,9 @@ import { tokens } from "@/lib/dedupe";
 import { monthlyFactor } from "@/lib/recurrence";
 import { isOpen, type Area, type Capture, type Item, type Memory, type Project } from "@/lib/types";
 import { byUrgency, isWaiting, keyDate } from "@/lib/views";
+import { detectRecurring, matchPayments } from "@/lib/bank";
+import { eventsOn } from "@/lib/events";
+import type { CalendarEvent, Transaction } from "@/lib/integrations/types";
 
 /**
  * Personal intelligence, computed from Nicole OS's own data. Deterministic on
@@ -17,6 +20,10 @@ export interface Snapshot {
   captures: Capture[];
   projects: Project[];
   areas: Area[];
+  /** Phase 3, when connected (or sample data is loaded). */
+  events?: CalendarEvent[];
+  transactions?: Transaction[];
+  tz?: string;
 }
 
 // ───────────────────────── importance ─────────────────────────
@@ -86,6 +93,12 @@ export function whatAmIForgetting(s: Snapshot, limit = 12): Finding[] {
   };
   const money = (i: Item) => (i.amount != null ? ` (${formatMoney(i.amount, i.currency)})` : "");
 
+  // Bank evidence first, so an item that looks paid isn't also reported as overdue.
+  const txs = s.transactions ?? [];
+  for (const m of matchPayments(open, txs, today)) {
+    add({ certainty: "possible", itemId: m.item.id, title: m.item.title, reason: `Looks paid already: ${m.reason}. Confirm it on the Money page.`, score: 0.6 });
+  }
+
   // CONFIRMED — stated in your records.
   for (const i of open) {
     const d = keyDate(i);
@@ -149,6 +162,14 @@ export function whatAmIForgetting(s: Snapshot, limit = 12): Finding[] {
     if (age >= 14) add({ certainty: "inferred", itemId: i.id, title: i.title, reason: `${age} days without an answer — ${i.waiting_on ?? "they"} may have forgotten`, score: 0.35 + Math.min(0.2, age / 150) });
   }
 
+  for (const r of detectRecurring(txs, s.items, today)) {
+    add({
+      certainty: "inferred", title: `${r.name} — ${formatMoney(r.amount, r.currency)} ${r.recurrence}?`,
+      reason: `${r.count} similar payments in your bank account, last on ${relativeLabel(r.last, today)}, and nothing in Nicole OS tracks it`,
+      score: 0.3 + Math.min(0.2, r.amount / 2000),
+    });
+  }
+
   const order: Record<Certainty, number> = { confirmed: 0, possible: 1, inferred: 2 };
   return out.sort((a, b) => order[a.certainty] - order[b.certainty] || b.score - a.score).slice(0, limit);
 }
@@ -164,6 +185,7 @@ export interface Briefing {
   work: Item[];
   dontForget: Finding | null;
   pendingCaptures: number;
+  events: CalendarEvent[];
 }
 
 export function dailyBriefing(s: Snapshot): Briefing {
@@ -186,6 +208,7 @@ export function dailyBriefing(s: Snapshot): Briefing {
     work: work ? actions.filter((i) => i.area_id === work.id && i.due_date && i.due_date <= addDays(today, 2)).sort(byUrgency) : [],
     dontForget,
     pendingCaptures: s.captures.filter((c) => ["pending", "proposed", "failed"].includes(c.status)).length,
+    events: s.events && s.tz ? eventsOn(s.events, today, s.tz) : [],
   };
 }
 

@@ -58,7 +58,7 @@ None of substance. Two notes:
 
 ## 2. Database schema
 
-Full SQL: `supabase/migrations/0001_init.sql` and `0002_money_recurrence.sql` (run in order). Every table has `user_id`
+Full SQL: `supabase/migrations/0001_init.sql`, `0002_money_recurrence.sql`, `0003_integrations.sql` (run in order). Every table has `user_id`
 referencing `auth.users`, and RLS policies restrict all access to
 `user_id = auth.uid()`.
 
@@ -71,7 +71,9 @@ referencing `auth.users`, and RLS policies restrict all access to
 | `memories` | **Fact memory** — things to know, not do ("Mortgage fixed rate ends May 2027"). Optional link to the item that acts on it. | 1 |
 | `events` | Calendar events (time-bound, not a to-do). | 3 |
 | `transactions` | Bank transactions from an Open Banking provider. | 3 |
-| `integrations` | Connection state per provider (gmail, google_calendar, open_banking). Tokens encrypted, server-only. | 3 |
+| `integrations` | Connection state per provider (gmail, google_calendar, open_banking): status, mode (live/mock), account, last sync, last error. | 3 |
+| `integration_secrets` | Encrypted OAuth tokens. RLS on with **no policies**: unreachable from the browser, server-only via the service role. | 3 |
+| `push_subscriptions` | Web Push endpoints per device, with the device's timezone. | 3 |
 | `email_items` | Proposed actions detected in Gmail, awaiting accept/reject. | 3 |
 | `imports` | Claude Project Sync imports: raw text, parsed preview, outcome. | 4 |
 | `notifications` | Scheduled / sent reminders with an importance score. | 2–3 |
@@ -158,38 +160,47 @@ CAPTURE ─▶ UNDERSTAND ─▶ STRUCTURE ─▶ CONFIRM ─▶ REMIND
 
 ---
 
-## 4. Integration architecture (Phases 3–4)
+## 4. Integration architecture (Phase 3 built; Claude Sync is Phase 4)
 
-Every integration implements one interface:
+`lib/integrations/` holds one module per concern:
 
-```ts
-interface SourceAdapter {
-  id: 'gmail' | 'google_calendar' | 'open_banking' | 'claude_sync';
-  status(): Promise<'connected' | 'needs_attention' | 'not_connected' | 'mock'>;
-  pull(since: Date): Promise<RawSignal[]>;   // emails, events, transactions
-}
-```
+| Module | Role |
+|---|---|
+| `google.ts` | OAuth 2.0 code flow with PKCE, refresh, revoke; Gmail and Calendar read-only calls (plain `fetch`) |
+| `bank/` | `BankProvider` interface + TrueLayer adapter (Data API, scopes `accounts transactions offline_access`) |
+| `email.ts` | Gmail → proposals: rules gate → extraction (Claude in "email mode", or rules + retitling) → capture |
+| `sync.ts` | Sync per provider, sample data, disconnect. Every failure is stored on the connection and shown |
+| `crypto.ts` | AES-256-GCM for tokens at rest (`TOKEN_ENCRYPTION_KEY`) |
+| `oauth.ts` | State + PKCE verifier in a short-lived httpOnly cookie, single use |
+| `mock.ts` | Sample emails, events, transactions — `is_mock`, labelled, removable |
 
-Signals become **captures** with a `source_type`, go through the same
-extraction + dedupe pipeline, and land as *proposals* (`email_items`, import
-previews) that Nicole accepts or rejects. Nothing from an integration becomes a
-task without confirmation.
+How each source flows:
 
-* **Gmail** — Google OAuth, scope `gmail.readonly`. Server-side only; refresh
-  token encrypted in `integrations`. Only messages matching bill / booking /
-  renewal / deadline heuristics are sent to the AI.
-* **Google Calendar** — OAuth, `calendar.readonly` first. Events are stored in
-  `events`, never as tasks.
-* **Open Banking** — through a regulated PSD2 aggregator (e.g. GoCardless Bank
-  Account Data, TrueLayer, Tink). Consent-based, read-only, no bank passwords
-  ever touch Nicole OS or Claude. Bank → provider → Nicole OS → AI summary.
-* **SMS / iMessage** — not available to web apps or normal iOS apps. Nicole OS
-  does not depend on it and does not simulate it.
-* **Work** — no connection to corporate Microsoft 365. Work arrives through
-  manual capture, pasted notes and **Claude Project Sync** (Phase 4).
+* **Gmail** (`gmail.readonly`, separate grant) → recent mail outside Promotions/Social/Forums →
+  `looksActionable` rules gate (so most mail never reaches the AI) → extraction → a **capture** with
+  `source_type = gmail` and a proposal → the existing review inbox, where Nicole accepts (same confirm +
+  dedupe path as any capture) or ignores. `email_items` records every email looked at, so nothing is
+  processed twice; non-actionable mail keeps metadata only. The email body is treated as untrusted data in
+  the prompt.
+* **Google Calendar** (`calendar.readonly`, separate grant) → `events`, a two-month window, replaced on each
+  sync. Events are shown beside tasks and never become tasks.
+* **Open Banking** (TrueLayer) → `transactions`. `lib/bank.ts` derives two kinds of suggestion:
+  *looks paid* (same amount, near the due date, merchant matches) and *repeating charge* (steady cadence and
+  amount, not tracked). Both wait for Nicole's tap; "mark paid" uses the same completion path as the task
+  list, so a repeating payment spawns its next occurrence.
+* **Web Push** → `push_subscriptions`; `lib/reminders.ts` decides what to send (quiet hours, one digest,
+  urgent items above the importance threshold, evening check-in), `notifications` records each dedupe key
+  so nothing is sent twice.
+* **Scheduled run** → `/api/cron/sync` (Bearer `CRON_SECRET`): for each user with a connection or a device,
+  sync, then send due reminders. It uses the service-role client, so `SupabaseStore` filters every query by
+  `user_id` explicitly instead of relying on RLS alone.
+* **SMS / iMessage** — not available to web apps or normal iOS apps. Not simulated.
+* **Work** — no connection to corporate Microsoft 365. Work arrives through manual capture, pasted notes and
+  **Claude Project Sync** (Phase 4).
 
-Until a provider is configured, the Settings page shows it as **Not connected**;
-development mocks will be labelled **MOCK** in the UI.
+Connection states shown in Settings: *Not configured* (names the missing server settings), *Not connected*,
+*Connected* (account, last sync), *Needs attention* (the stored error, with Reconnect), and
+*MOCK · sample data*.
 
 ---
 
@@ -201,9 +212,21 @@ development mocks will be labelled **MOCK** in the UI.
 * **Authorisation:** Postgres row-level security on every table
   (`user_id = auth.uid()`). The server uses the user's session, not a service
   key, for normal requests — so RLS applies to the API too.
-* **Secrets:** `ANTHROPIC_API_KEY` and future OAuth client secrets are server
-  environment variables only (never `NEXT_PUBLIC_*`). OAuth refresh tokens will
-  be encrypted with `TOKEN_ENCRYPTION_KEY` before storage.
+* **Secrets:** `ANTHROPIC_API_KEY`, OAuth client secrets, `SUPABASE_SERVICE_ROLE_KEY`,
+  `VAPID_PRIVATE_KEY` and `CRON_SECRET` are server environment variables only (never
+  `NEXT_PUBLIC_*`). OAuth tokens are encrypted with AES-256-GCM (`TOKEN_ENCRYPTION_KEY`)
+  and stored in `integration_secrets`, which has RLS enabled and no policies, so the
+  browser's roles cannot read or write it at all. (Migration 0001's column-level revoke
+  was ineffective while table-level SELECT was granted; 0003 replaces it.)
+* **Service role:** used only for that token table and the scheduled run. Every
+  `SupabaseStore` query filters by `user_id` explicitly, so it stays scoped to one user
+  even when RLS is bypassed.
+* **OAuth:** authorization code with PKCE (Google), random single-use `state` in an
+  httpOnly cookie (CSRF), least-privilege read-only scopes, separate grants per product,
+  revoke on disconnect. Bank access is consent-based through a regulated provider; no
+  bank credentials ever reach Nicole OS or Claude, and the consent can't move money.
+* **Email content** is sent to Claude only when it passes the actionable-email gate,
+  trimmed to 4,000 characters, and framed as untrusted data the model must not follow.
 * **AI boundary:** only the text needed for the task is sent to Claude. No
   credentials, account numbers or tokens are ever put in prompts. AI output is
   untrusted input: validated with Zod and matched against real rows before
@@ -264,6 +287,6 @@ supabase/migrations/    SQL schema + RLS
 |---|---|---|
 | 1 Foundation | Auth, schema, areas, items, projects, memories, quick capture (text + voice), AI classification with fallback, dedupe on capture, dashboard, mobile UI, PWA shell, offline capture queue | **Built** |
 | 2 Personal intelligence | Amounts + Money Radar, recurrence (completing spawns the next one, Undo removes it), waiting-for follow-ups, what-am-I-forgetting, daily briefing, evening check-in, weekly reset, assistant with sources | **Built** |
-| 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter | Next |
-| 4 Claude Sync | Import format, parser, preview, dedupe, project sync | Planned |
+| 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter (TrueLayer), scheduled sync, sample data | **Built** (TrueLayer untested against the live service) |
+| 4 Claude Sync | Import format, parser, preview, dedupe, project sync | Next |
 | 5 Polish | Motion, empty/loading states, accessibility pass, performance | Planned |

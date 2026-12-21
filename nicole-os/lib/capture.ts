@@ -123,6 +123,8 @@ export async function confirmCapture(store: Store, capture: Capture, input: Conf
         currency: it.amount != null ? it.currency ?? null : null,
         recurrence: it.recurrence ?? null,
         source_type: capture.source_type,
+        // Where it came from, so Nicole can always trace a record back (e.g. the Gmail message).
+        source_ref: capture.source_type === "manual" || capture.source_type === "voice" ? null : capture.source_ref,
         source_text: capture.raw_text,
         capture_id: capture.id,
         confidence: it.confidence ?? null,
@@ -131,5 +133,8 @@ export async function confirmCapture(store: Store, capture: Capture, input: Conf
   }
 
   await store.updateCapture(capture.id, { status: "processed", processed_at: new Date().toISOString() });
+  if (capture.source_type === "gmail") {
+    await store.updateEmailByCapture(capture.id, { decision: "accepted", item_id: created[0]?.id ?? merged[0]?.id ?? null });
+  }
   return { created, merged, memories };
 }

@@ -2,6 +2,7 @@ import type {
   Area, Capture, CapturePatch, Item, ItemPatch, Memory, NewItem, NewMemory, NewProject, Project,
   SourceType,
 } from "@/lib/types";
+import type { IntegrationData } from "@/lib/integrations/types";
 
 export interface ItemFilter {
   open?: boolean;            // only open statuses
@@ -17,7 +18,7 @@ export interface ItemFilter {
  * The only way the app touches persistent data. Every implementation is scoped
  * to one signed-in user.
  */
-export interface Store {
+export interface Store extends IntegrationData {
   readonly mode: "supabase" | "local";
   readonly userEmail: string | null;
 

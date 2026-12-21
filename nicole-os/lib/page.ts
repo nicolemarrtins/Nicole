@@ -8,6 +8,7 @@ export async function loadPage(): Promise<{
   store: Store;
   today: string;
   hour: number;
+  tz: string;
   ctx: ListContext;
 }> {
   let store: Store;
@@ -17,11 +18,12 @@ export async function loadPage(): Promise<{
     if (e instanceof AuthRequiredError) redirect("/login");
     throw e;
   }
-  const [{ today, hour }, areas, projects] = await Promise.all([getToday(), store.listAreas(), store.listProjects()]);
+  const [{ today, hour, tz }, areas, projects] = await Promise.all([getToday(), store.listAreas(), store.listProjects()]);
   return {
     store,
     today,
     hour,
+    tz,
     ctx: { today, areas, projects: projects.map((p) => ({ id: p.id, name: p.name })) },
   };
 }

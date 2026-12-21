@@ -4,6 +4,10 @@ import { claudeConfigured, CLAUDE_MODEL } from "@/lib/ai/extract";
 import { getTimeZone } from "@/lib/store";
 import { PageTitle, Section } from "@/components/Section";
 import { SignOut } from "@/components/SignOut";
+import { ConnectFlash, ConnectionCard, NotificationsCard, type ConnectionView } from "@/components/Connections";
+import { mocksAllowed } from "@/lib/integrations/mock";
+import { missingSetup } from "@/lib/integrations/sync";
+import { pushConfigured } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +31,32 @@ function Row({ name, state, label, detail }: { name: string; state: State; label
   );
 }
 
-export default async function Settings() {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string }> }) {
   const { store } = await loadPage();
-  const tz = await getTimeZone();
+  const flash = await searchParams;
   const ai = claudeConfigured();
+  const integrations = await store.listIntegrations();
+  const view = (provider: ConnectionView["provider"], name: string, what: string, privacy: string, connectHref: string): ConnectionView => ({
+    provider, name, what, privacy, connectHref,
+    integration: integrations.find((i) => i.provider === provider) ?? null,
+    missing: missingSetup(provider, store.mode),
+    sampleAllowed: mocksAllowed(store.mode),
+  });
+  const connections = [
+    view("gmail", "Gmail (personal)",
+      "Bills, bookings, renewals and requests become suggestions in your review inbox. Nothing is added until you accept it.",
+      `Read-only. New mail outside Promotions/Social is checked; emails that need nothing are noted by subject only.${ai ? " Emails that look actionable are read by Claude to structure them." : ""}`,
+      "/api/integrations/google/start?provider=gmail"),
+    view("google_calendar", "Google Calendar",
+      "Your events appear beside tasks on Home, in the briefing and the weekly reset. They stay events, never to-dos.",
+      "Read-only, primary calendar, the next two months.",
+      "/api/integrations/google/start?provider=google_calendar"),
+    view("open_banking", "Bank (Open Banking)",
+      "Spots when a payment you're tracking has gone out, and repeating charges you aren't tracking. You confirm everything.",
+      "Through TrueLayer, a regulated provider. You sign in on your bank's own pages; Nicole OS never sees or stores bank passwords, and can only read accounts and transactions — it can't move money. Consent expires every few months and you can withdraw it any time.",
+      "/api/integrations/bank/start"),
+  ];
+  const tz = await getTimeZone();
   return (
     <main>
       <Link href="/" className="label inline-block pt-3">← Home</Link>
@@ -62,13 +88,13 @@ export default async function Settings() {
         </ul>
       </Section>
 
+      {(flash.connected || flash.error) && <ConnectFlash ok={Boolean(flash.connected)} message={(flash.connected ?? flash.error)!} />}
+
       <Section title="Connections">
         <ul className="divide-y divide-line">
-          <Row name="Gmail (personal)" state="planned" label="Not connected" detail="Phase 3 · read-only OAuth. Detected bills, bookings and renewals will be suggested, never auto-added." />
-          <Row name="Google Calendar" state="planned" label="Not connected" detail="Phase 3 · events shown beside tasks, kept separate from to-dos." />
-          <Row name="Bank (Open Banking)" state="planned" label="Not connected" detail="Phase 3 · through a regulated PSD2 provider. Nicole OS never sees or stores bank passwords." />
+          {connections.map((c) => <ConnectionCard key={c.provider} c={c} />)}
+          <NotificationsCard vapidKey={pushConfigured() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null} />
           <Row name="Claude Project Sync" state="planned" label="Phase 4" detail="Paste a “Nicole OS Sync” from a Claude project to import tasks, deadlines, risks and waiting-fors." />
-          <Row name="Notifications" state="planned" label="Not set up" detail="Phase 3 · Web Push for the installed iPhone app (iOS 16.4+), only for things that genuinely need you." />
           <Row name="SMS / iMessage" state="off" label="Not possible" detail="iPhone apps and web apps can't read your messages. Nicole OS doesn't depend on it and won't pretend to." />
         </ul>
       </Section>

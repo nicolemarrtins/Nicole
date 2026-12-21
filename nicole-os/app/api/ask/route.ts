@@ -13,6 +13,6 @@ const Body = z.object({
 export const POST = route(async (req: Request) => {
   const { question, history } = Body.parse(await jsonBody(req));
   const store = await getStore();
-  const { today } = await getToday();
-  return NextResponse.json(await answer(question, history, await loadSnapshot(store, today)));
+  const { today, tz } = await getToday();
+  return NextResponse.json(await answer(question, history, await loadSnapshot(store, today, tz)));
 });

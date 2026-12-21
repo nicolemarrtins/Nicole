@@ -8,7 +8,7 @@ files it in the right area of life, checks it isn't a duplicate, and shows it at
 
 Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## What works now (Phases 1–2)
+## What works now (Phases 1–3)
 
 | | |
 |---|---|
@@ -26,6 +26,11 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | **Briefing, check-in, weekly reset** | Morning briefing, evening check-in (Done / Tomorrow / Another day / Drop it — nothing is completed without your tap) and a weekly reset. Home suggests the right one for the time of day. |
 | **Ask Nicole OS** | "What do I need to pay this month?", "What am I waiting for?", "When is my next insurance payment?" Every answer lists the records it came from. Uses Claude when configured, otherwise built-in rules (and says which). |
 | **Waiting for** | Follow-up dates, "I followed up — remind me again in 3 days", and nudges when a waiting-for has gone quiet. |
+| **Gmail** | Read-only. New mail is checked for bills, bookings, renewals and requests; those become suggestions in the review inbox (*From Gmail*). Nothing is added until you accept it. Mail that needs nothing is noted by subject only. |
+| **Google Calendar** | Read-only. Events appear beside tasks on Home, in the briefing, the weekly reset and the assistant's answers. They stay events, never to-dos. |
+| **Bank (Open Banking)** | Through TrueLayer, a regulated provider: you sign in on your bank's pages, Nicole OS only reads accounts and transactions. It suggests "looks paid" when a debit matches a payment you track, and spots repeating charges you aren't tracking. You confirm every suggestion. |
+| **Notifications** | Web Push on the Home Screen app (iOS 16.4+): one morning summary if there's something worth saying, a nudge only for urgent items, an evening check-in reminder. Nothing 22:00–08:00, never the same thing twice. |
+| **Try it without accounts** | Each connection has *Try with sample data*, clearly labelled **MOCK · sample data** and **Sample** everywhere it shows, removable in one tap. |
 | **Areas & projects** | Home, Money, Admin, Work, Pets, Personal, Self, Projects. Each has open items, projects and memories. Projects show actions, waiting-fors, milestones, risks and decisions. |
 | **PWA** | Installable on iPhone (Share → Add to Home Screen), runs full screen, respects safe areas, has an offline page. |
 | **Auth & security** | Supabase magic link (no passwords). Row-level security on every table. API keys are server-only. |
@@ -34,11 +39,16 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 * **DEV MODE.** Without Supabase settings the app keeps its data in a local JSON file with no sign-in, and
   shows a **DEV MODE** badge. This is for trying the app out, not for real personal data.
-* **Gmail, Google Calendar, Open Banking, notifications:** not connected (Phase 3). Settings says so.
-  The database tables and integration design are ready.
+* **Gmail, Calendar, bank and notifications need credentials** (below). Without them Settings says
+  *Not configured* and names what's missing; the sample data is labelled MOCK and never presented as live.
+* **TrueLayer has not been tested against the real service yet** (no credentials were available while
+  building). The code follows TrueLayer's Data API documentation; verify it in their sandbox before
+  connecting a real bank. Google OAuth was exercised against Google's real endpoints up to the token
+  exchange (with a fake client, which Google correctly rejected).
+* **Scheduled sync and reminders** run from `/api/cron/sync`. On Vercel's free plan cron runs once a day
+  (08:15 UTC, set in `vercel.json`); hourly reminders need a paid plan or another scheduler calling the
+  same URL with the `CRON_SECRET`. "Sync now" in Settings works any time.
 * **Claude Project Sync:** Phase 4.
-* **Reminders** appear in the app (Home, briefing, check-in). Push notifications to the phone are Phase 3.
-* **Money** comes only from what you capture; bank balances and transactions need Open Banking (Phase 3).
 * **SMS / iMessage:** not possible for iPhone or web apps. Nicole OS doesn't rely on it.
 
 ## Run it locally
@@ -59,7 +69,7 @@ To use Claude locally, put `ANTHROPIC_API_KEY=...` in `nicole-os/.env.local`.
 1. Create a project at [supabase.com](https://supabase.com) (choose an EU region if you're in Europe).
 2. In the project, open **SQL Editor**, paste the contents of `supabase/migrations/0001_init.sql`, and run it.
    This creates the tables, row-level security, and the eight areas for each new user.
-   Then run `supabase/migrations/0002_money_recurrence.sql` the same way (amounts and repeating items).
+   Then run `supabase/migrations/0002_money_recurrence.sql` and `0003_integrations.sql` the same way, in order.
 3. In **Authentication → URL Configuration**, set **Site URL** to your app's address
    (e.g. `https://nicole-os.vercel.app`) and add `https://<your-address>/auth/callback` to **Redirect URLs**.
 4. In **Authentication → Providers → Email**, keep email enabled. Optional: turn off new sign-ups once
@@ -87,7 +97,37 @@ model in the same call.
 3. Deploy. A production build refuses to start in DEV MODE, so a missing Supabase setting fails loudly
    instead of silently storing data in a temporary file.
 
-### 4. iPhone
+### 4. Connections (optional, any time later)
+
+Common to all: set `APP_URL` to your address, `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`) and
+`SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings → API → service_role; server-only). Tokens are
+encrypted and kept in a table the browser cannot read.
+
+**Gmail and Google Calendar**
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project, enable the **Gmail API**
+   and **Google Calendar API**.
+2. **OAuth consent screen**: External, add yourself as a test user, scopes `gmail.readonly` and
+   `calendar.readonly`. (In "Testing" mode Google expires the grant after 7 days, and Settings will ask you to
+   reconnect; publishing the app removes that but Google requires verification for Gmail scopes.)
+3. **Credentials → OAuth client ID → Web application**, redirect URI
+   `https://<your-address>/api/integrations/google/callback`.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, redeploy, then Settings → Gmail → Connect.
+
+**Bank (TrueLayer, Open Banking)**
+1. Sign up at [console.truelayer.com](https://console.truelayer.com). Start in **sandbox**.
+2. Add redirect URI `https://<your-address>/api/integrations/bank/callback`.
+3. Set `TRUELAYER_CLIENT_ID`, `TRUELAYER_CLIENT_SECRET`, `TRUELAYER_ENV=sandbox`. Connect, and use the
+   sandbox's mock bank to check transactions appear. Then switch to `live`, set `TRUELAYER_PROVIDERS` for your
+   country (from the console), and connect your real bank. You never give Nicole OS your bank password.
+
+**Notifications**
+1. `npx web-push generate-vapid-keys` → set `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+   `VAPID_SUBJECT=mailto:<your email>`.
+2. On iPhone, open Nicole OS **from the Home Screen icon**, then Settings → Notifications → Turn on.
+
+**Scheduled sync**: set `CRON_SECRET` to a long random string. `vercel.json` already schedules the call.
+
+### 5. iPhone
 
 Open the address in Safari → Share → **Add to Home Screen**. Sign in with the email link once.
 
@@ -96,10 +136,11 @@ Open the address in Safari → Share → **Add to Home Screen**. Sign in with th
 ```
 app/            pages (Home, Tasks, Money, Areas, AI, Settings, Login) and API routes
 components/     capture sheet, review, item list and editor, navigation
-lib/ai/         Claude extraction, rules fallback, date parser, schemas, prompt
+lib/ai/         Claude extraction, rules fallback, date parser, schemas, prompt, assistant
+lib/integrations/  Google OAuth + Gmail/Calendar, Open Banking adapter, email pipeline, sync, MOCK data
 lib/store/      Store interface + Supabase and local (dev) implementations
 lib/dedupe.ts   duplicate detection
 lib/views.ts    dashboard grouping
-supabase/       SQL migrations (run 0001, then 0002)
+supabase/       SQL migrations (run 0001, 0002, 0003 in order)
 tests/          unit tests
 ```

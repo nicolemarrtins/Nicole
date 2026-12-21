@@ -4,7 +4,7 @@ import { isValidISODate, isValidTime } from "@/lib/dates";
 import { findDuplicate, tokens } from "@/lib/dedupe";
 import { AREA_SLUGS, PRIORITIES, RECURRENCES, type Area, type AreaSlug, type Item, type Memory, type Project } from "@/lib/types";
 import { heuristicExtract } from "./heuristic";
-import { EXTRACTION_SYSTEM, extractionUserMessage } from "./prompt";
+import { EMAIL_RULES, EXTRACTION_SYSTEM, extractionUserMessage } from "./prompt";
 import { ExtractionSchema, PROPOSAL_TYPES, type Extraction, type Proposal, type ProposedItem } from "./schema";
 
 export const CLAUDE_MODEL = "claude-opus-5-5";
@@ -20,6 +20,8 @@ export interface ExtractContext {
   projects: Project[];
   openItems: Item[];
   memories: Memory[];
+  /** "email": the text is an email from Nicole's inbox, not something she wrote. */
+  source?: "capture" | "email";
 }
 
 async function claudeExtract(text: string, ctx: ExtractContext): Promise<Extraction> {
@@ -33,7 +35,7 @@ async function claudeExtract(text: string, ctx: ExtractContext): Promise<Extract
     // If a safety classifier declines, the API retries on a suitable model in the same call.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: EXTRACTION_SYSTEM,
+    system: ctx.source === "email" ? `${EXTRACTION_SYSTEM}\n\n${EMAIL_RULES}` : EXTRACTION_SYSTEM,
     messages: [
       {
         role: "user",

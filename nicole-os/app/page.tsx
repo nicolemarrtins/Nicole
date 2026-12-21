@@ -6,15 +6,22 @@ import { ItemList } from "@/components/ItemList";
 import { DevBadge, Section } from "@/components/Section";
 import { AskCard, CaptureLine, RitualCard } from "@/components/HomeActions";
 import { ChevronIcon, GearIcon } from "@/components/Icons";
+import { EventList } from "@/components/EventList";
+import { addDays } from "@/lib/dates";
+import { eventsOn } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const { store, today, hour, ctx } = await loadPage();
-  const [items, pendingCaptures] = await Promise.all([
+  const { store, today, hour, tz, ctx } = await loadPage();
+  const [items, pendingCaptures, events] = await Promise.all([
     store.listItems({}),
     store.listCaptures({ status: ["pending", "proposed", "failed"], limit: 20 }),
+    store.listEvents({ from: `${addDays(today, -1)}T00:00:00.000Z`, to: `${addDays(today, 2)}T00:00:00.000Z` }),
   ]);
+  const todaysEvents = eventsOn(events, today, tz);
+  const fromEmail = pendingCaptures.filter((c) => c.source_type === "gmail").length;
+  const fromYou = pendingCaptures.length - fromEmail;
   const d = buildDashboard(items, today);
   const attention = [...d.overdue, ...d.followUpsDue];
   // Each item appears once on Home, in the first section that claims it.
@@ -33,7 +40,8 @@ export default async function Home() {
   const upcoming = claim(d.upcoming, 6);
 
   const summary = [
-    d.today.length ? `${d.today.length} for today` : "a clear day",
+    d.today.length ? `${d.today.length} for today` : todaysEvents.length ? "nothing due today" : "a clear day",
+    todaysEvents.length ? `${todaysEvents.length} on your calendar` : null,
     attention.length ? `${attention.length} needing attention` : null,
     d.waiting.length ? `${d.waiting.length} waiting on others` : null,
   ].filter(Boolean);
@@ -73,7 +81,11 @@ export default async function Home() {
           {pendingCaptures.length > 0 && (
             <Link href="/ai" className="flex items-center justify-between border-t hairline py-3 text-[0.95rem] text-choc">
               <span>
-                {pendingCaptures.length} capture{pendingCaptures.length > 1 ? "s" : ""} waiting for your review
+                {[
+                  fromYou ? `${fromYou} capture${fromYou > 1 ? "s" : ""}` : null,
+                  fromEmail ? `${fromEmail} email suggestion${fromEmail > 1 ? "s" : ""}` : null,
+                ].filter(Boolean).join(" and ")}{" "}
+                waiting for your review
               </span>
               <ChevronIcon className="h-4 w-4 text-cocoa" />
             </Link>
@@ -81,8 +93,13 @@ export default async function Home() {
         </Section>
       )}
 
-      <Section title="Today" count={d.today.length} href="/tasks?view=today" tone="gold">
-        <ItemList items={d.today} ctx={ctx} empty="Nothing due today. Enjoy the space." />
+      <Section title="Today" count={d.today.length + todaysEvents.length} href="/tasks?view=today" tone="gold">
+        <EventList events={todaysEvents} tz={tz} today={today} />
+        {(d.today.length > 0 || !todaysEvents.length) && (
+          <div className={todaysEvents.length ? "border-t hairline" : ""}>
+            <ItemList items={d.today} ctx={ctx} empty="Nothing due today. Enjoy the space." />
+          </div>
+        )}
       </Section>
 
       {money.length > 0 && (

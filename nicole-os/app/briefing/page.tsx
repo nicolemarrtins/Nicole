@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EventList } from "@/components/EventList";
 import { loadPage } from "@/lib/page";
 import { loadSnapshot } from "@/lib/snapshot";
 import { dailyBriefing } from "@/lib/intelligence";
@@ -24,10 +25,13 @@ function Line({ emoji, label, value, muted }: { emoji: string; label: string; va
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 export default async function BriefingPage() {
-  const { store, today, hour, ctx } = await loadPage();
-  const snap = await loadSnapshot(store, today);
+  const { store, today, hour, ctx, tz } = await loadPage();
+  const snap = await loadSnapshot(store, today, tz);
   const b = dailyBriefing(snap);
   const moneyToday = b.moneyToday.reduce((s, i) => s + (i.amount ?? 0), 0);
+  const integrations = await store.listIntegrations();
+  const on = (p: string) => integrations.some((i) => i.provider === p && i.status !== "not_connected");
+  const emailSuggestions = snap.captures.filter((c) => c.source_type === "gmail" && c.status === "proposed").length;
 
   return (
     <main>
@@ -37,7 +41,12 @@ export default async function BriefingPage() {
 
       <ul className="mt-5 divide-y divide-line border-y hairline">
         <Line emoji="🔴" label="Attention" value={b.overdue.length ? plural(b.overdue.length, "overdue item") : "Nothing overdue"} muted={!b.overdue.length} />
-        <Line emoji="📅" label="Today" value={b.today.length ? plural(b.today.length, "thing") : "Nothing scheduled"} muted={!b.today.length} />
+        <Line emoji="✅" label="Today" value={b.today.length ? plural(b.today.length, "thing") : "Nothing due"} muted={!b.today.length} />
+        <Line
+          emoji="📅" label="Calendar"
+          value={on("google_calendar") ? (b.events.length ? plural(b.events.length, "event") : "Nothing on") : "Not connected"}
+          muted={!b.events.length}
+        />
         <Line
           emoji="💰" label="Money"
           value={b.moneyToday.length ? `${plural(b.moneyToday.length, "payment")} due today${moneyToday ? ` · ${formatMoney(moneyToday, b.moneyToday[0].currency)}` : ""}` : b.moneyWeek.length ? `${plural(b.moneyWeek.length, "payment")} this week` : "Nothing due"}
@@ -45,10 +54,17 @@ export default async function BriefingPage() {
         />
         <Line emoji="⏳" label="Waiting" value={b.followUps.length ? `${plural(b.followUps.length, "follow-up")} due` : "No follow-ups today"} muted={!b.followUps.length} />
         <Line emoji="💼" label="Work" value={b.work.length ? `${plural(b.work.length, "item")} in the next two days` : "Quiet"} muted={!b.work.length} />
-        <Line emoji="📩" label="Email" value="Not connected yet" muted />
-        {b.pendingCaptures > 0 && <Line emoji="📝" label="Inbox" value={`${plural(b.pendingCaptures, "capture")} to review`} />}
+        <Line
+          emoji="📩" label="Email"
+          value={on("gmail") ? (emailSuggestions ? `${plural(emailSuggestions, "suggestion")} to review` : "Nothing needs you") : "Not connected"}
+          muted={!emailSuggestions}
+        />
+        {b.pendingCaptures - emailSuggestions > 0 && <Line emoji="📝" label="Inbox" value={`${plural(b.pendingCaptures - emailSuggestions, "capture")} to review`} />}
       </ul>
 
+      {b.events.length > 0 && (
+        <Section title="On your calendar" tone="lavender"><EventList events={b.events} tz={tz} today={today} /></Section>
+      )}
       {b.overdue.length > 0 && (
         <Section title="Needs attention" tone="rose"><ItemList items={b.overdue} ctx={ctx} dense /></Section>
       )}

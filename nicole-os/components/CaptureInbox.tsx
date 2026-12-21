@@ -53,7 +53,18 @@ export function CaptureInbox({ captures }: { captures: Capture[] }) {
         const proposal = c.extraction as Proposal | null;
         return (
           <li key={c.id} className="py-3.5">
-            <p className="font-serif text-[1.05rem] leading-snug text-choc">“{c.raw_text}”</p>
+            {c.source_type === "gmail" ? (
+              <>
+                <p className="flex items-center gap-1.5 text-xs text-cocoa">
+                  <span className="chip bg-lavender-wash text-lavender-deep">From Gmail</span>
+                  {c.source_ref?.startsWith("gmail:mock-") && <span className="chip bg-gold-wash text-gold">Sample</span>}
+                </p>
+                <p className="mt-1.5 text-[1rem] leading-snug text-choc">{c.raw_text.split("\n")[0]}</p>
+                <p className="mt-0.5 line-clamp-2 text-[0.85rem] text-cocoa">{c.raw_text.split("\n").slice(1).join(" ").trim()}</p>
+              </>
+            ) : (
+              <p className="font-serif text-[1.05rem] leading-snug text-choc">“{c.raw_text}”</p>
+            )}
             <p className="mt-0.5 text-xs text-cocoa">
               {c.status === "failed" ? `Couldn't structure: ${c.error ?? "unknown error"}` : proposal ? `${proposal.items.length} suggestion${proposal.items.length === 1 ? "" : "s"} ready` : "Not processed yet"}
             </p>
@@ -65,7 +76,7 @@ export function CaptureInbox({ captures }: { captures: Capture[] }) {
                   {busy === c.id ? "Working…" : "Try again"}
                 </button>
               )}
-              <button className="btn btn-ghost min-h-9 px-3 text-sm" onClick={() => discard(c)}>Discard</button>
+              <button className="btn btn-ghost min-h-9 px-3 text-sm" onClick={() => discard(c)}>{c.source_type === "gmail" ? "Ignore" : "Discard"}</button>
             </div>
           </li>
         );

@@ -1,6 +1,6 @@
 // Nicole OS service worker: fast shell, offline fallback. Data is never cached —
 // it always comes fresh from the server so nothing stale is shown as current.
-const VERSION = "nos-v1";
+const VERSION = "nos-v2";
 const SHELL = ["/offline", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -35,4 +35,39 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).catch(() => caches.match("/offline")));
   }
+});
+
+// Web Push: show what the server sent. Only same-origin paths are opened on tap.
+self.addEventListener("push", (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { body: e.data ? e.data.text() : "" };
+  }
+  e.waitUntil(
+    self.registration.showNotification(data.title || "Nicole OS", {
+      body: data.body || "",
+      tag: data.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if ("focus" in w) {
+          w.navigate(url);
+          return w.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

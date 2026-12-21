@@ -8,8 +8,8 @@ import { PageTitle } from "@/components/Section";
 export const dynamic = "force-dynamic";
 
 export default async function Forgetting() {
-  const { store, today, ctx } = await loadPage();
-  const snap = await loadSnapshot(store, today);
+  const { store, today, ctx, tz } = await loadPage();
+  const snap = await loadSnapshot(store, today, tz);
   const findings = whatAmIForgetting(snap);
   return (
     <main>

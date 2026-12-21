@@ -6,6 +6,10 @@ import {
   type Area, type Capture, type Item, type Memory, type Project,
 } from "@/lib/types";
 import { NotFoundError, type ItemFilter, type Store } from "./types";
+import type {
+  CalendarEvent, EmailRecord, Integration, NewEvent, NewEmail, NewTransaction, NotificationRecord, Provider,
+  PushSubscriptionRecord, Transaction, TransactionPatch,
+} from "@/lib/integrations/types";
 
 /**
  * DEV MODE store: a single JSON file under .data/. No auth, one user.
@@ -18,6 +22,21 @@ interface DB {
   items: Item[];
   memories: Memory[];
   captures: Capture[];
+  // Phase 3 (absent in older dev files; see ext()).
+  integrations?: Integration[];
+  secrets?: { provider: Provider; token_encrypted: string }[];
+  events?: CalendarEvent[];
+  emails?: EmailRecord[];
+  transactions?: Transaction[];
+  push?: PushSubscriptionRecord[];
+  notifications?: (NotificationRecord & { sent_at: string })[];
+}
+
+/** Phase 3 collections, created on first use. */
+function ext(db: DB) {
+  db.integrations ??= []; db.secrets ??= []; db.events ??= []; db.emails ??= [];
+  db.transactions ??= []; db.push ??= []; db.notifications ??= [];
+  return db as Required<DB>;
 }
 
 const DATA_DIR = process.env.NICOLE_DATA_DIR || path.join(process.cwd(), ".data");
@@ -209,6 +228,172 @@ export class LocalStore implements Store {
       Object.assign(c, patch);
       await save(db);
       return c;
+    });
+  }
+
+  // ───────────────────────── Phase 3: integrations ─────────────────────────
+
+  async listIntegrations() {
+    return ext(await load()).integrations;
+  }
+  saveIntegration(provider: Provider, patch: Partial<Omit<Integration, "provider" | "created_at">>) {
+    return serial(async () => {
+      const db = ext(await load());
+      let row = db.integrations.find((i) => i.provider === provider);
+      if (!row) {
+        row = {
+          provider, status: "not_connected", mode: "live", account_label: null, scopes: null,
+          last_synced_at: null, last_error: null, created_at: now(),
+        };
+        db.integrations.push(row);
+      }
+      Object.assign(row, patch);
+      await save(db);
+      return row;
+    });
+  }
+  async getSecret(provider: Provider) {
+    return ext(await load()).secrets.find((s) => s.provider === provider)?.token_encrypted ?? null;
+  }
+  setSecret(provider: Provider, encrypted: string | null) {
+    return serial(async () => {
+      const db = ext(await load());
+      db.secrets = db.secrets.filter((s) => s.provider !== provider);
+      if (encrypted) db.secrets.push({ provider, token_encrypted: encrypted });
+      await save(db);
+    });
+  }
+
+  async listEvents(f: { from: string; to: string }) {
+    return ext(await load()).events
+      .filter((e) => e.starts_at < f.to && (e.ends_at ?? e.starts_at) >= f.from)
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  }
+  replaceEvents(w: { from: string; to: string }, events: NewEvent[], mock: boolean) {
+    return serial(async () => {
+      const db = ext(await load());
+      const incoming = new Map(events.map((e) => [e.source_ref, e]));
+      let added = 0, updated = 0, removed = 0;
+      db.events = db.events.filter((e) => {
+        const inWindow = e.is_mock === mock && e.starts_at >= w.from && e.starts_at < w.to;
+        if (inWindow && !incoming.has(e.source_ref)) { removed++; return false; }
+        return true;
+      });
+      for (const e of events) {
+        const cur = db.events.find((x) => x.source_ref === e.source_ref);
+        if (cur) { Object.assign(cur, e); updated++; }
+        else { db.events.push({ id: randomUUID(), ...e, created_at: now() }); added++; }
+      }
+      await save(db);
+      return { added, updated, removed };
+    });
+  }
+
+  async listEmails(f: { decision?: EmailRecord["decision"][]; limit?: number } = {}) {
+    let e = ext(await load()).emails;
+    if (f.decision) e = e.filter((x) => f.decision!.includes(x.decision));
+    e = [...e].sort((a, b) => (b.received_at ?? b.created_at).localeCompare(a.received_at ?? a.created_at));
+    return f.limit ? e.slice(0, f.limit) : e;
+  }
+  async knownEmailIds(ids: string[]) {
+    const known = new Set(ext(await load()).emails.map((e) => e.gmail_id));
+    return new Set(ids.filter((i) => known.has(i)));
+  }
+  createEmail(e: NewEmail) {
+    return serial(async () => {
+      const db = ext(await load());
+      const existing = db.emails.find((x) => x.gmail_id === e.gmail_id);
+      if (existing) return existing;
+      const rec: EmailRecord = { id: randomUUID(), ...e, created_at: now() };
+      db.emails.push(rec);
+      await save(db);
+      return rec;
+    });
+  }
+  updateEmailByCapture(captureId: string, patch: Partial<Pick<EmailRecord, "decision" | "item_id">>) {
+    return serial(async () => {
+      const db = ext(await load());
+      for (const e of db.emails) if (e.capture_id === captureId) Object.assign(e, patch);
+      await save(db);
+    });
+  }
+
+  async listTransactions(f: { since?: string; limit?: number } = {}) {
+    let t = ext(await load()).transactions;
+    if (f.since) t = t.filter((x) => x.booked_on >= f.since!);
+    t = [...t].sort((a, b) => b.booked_on.localeCompare(a.booked_on));
+    return f.limit ? t.slice(0, f.limit) : t;
+  }
+  upsertTransactions(tx: NewTransaction[]) {
+    return serial(async () => {
+      const db = ext(await load());
+      let added = 0;
+      for (const t of tx) {
+        const cur = db.transactions.find((x) => x.provider_ref === t.provider_ref);
+        if (cur) Object.assign(cur, t);
+        else {
+          db.transactions.push({
+            id: randomUUID(), ...t, matched_item_id: null, match_state: null, recurring_dismissed: false, created_at: now(),
+          });
+          added++;
+        }
+      }
+      await save(db);
+      return added;
+    });
+  }
+  updateTransaction(id: string, patch: TransactionPatch) {
+    return serial(async () => {
+      const db = ext(await load());
+      const t = db.transactions.find((x) => x.id === id);
+      if (!t) throw new NotFoundError("Transaction");
+      Object.assign(t, patch);
+      await save(db);
+      return t;
+    });
+  }
+
+  deleteSyncedData(provider: Provider, onlyMock: boolean) {
+    return serial(async () => {
+      const db = ext(await load());
+      const hit = (x: { is_mock: boolean }) => !onlyMock || x.is_mock;
+      if (provider === "google_calendar") db.events = db.events.filter((e) => !hit(e));
+      if (provider === "open_banking") db.transactions = db.transactions.filter((t) => !hit(t));
+      if (provider === "gmail") {
+        const gone = db.emails.filter(hit);
+        const captureIds = new Set(gone.filter((e) => e.decision === "pending").map((e) => e.capture_id));
+        db.captures = db.captures.filter((c) => !(captureIds.has(c.id) && c.status !== "processed"));
+        db.emails = db.emails.filter((e) => !hit(e));
+      }
+      await save(db);
+    });
+  }
+
+  async listPushSubscriptions() {
+    return ext(await load()).push;
+  }
+  savePushSubscription(s: Omit<PushSubscriptionRecord, "id" | "created_at">) {
+    return serial(async () => {
+      const db = ext(await load());
+      db.push = db.push.filter((p) => p.endpoint !== s.endpoint);
+      db.push.push({ id: randomUUID(), ...s, created_at: now() });
+      await save(db);
+    });
+  }
+  deletePushSubscription(endpoint: string) {
+    return serial(async () => {
+      const db = ext(await load());
+      db.push = db.push.filter((p) => p.endpoint !== endpoint);
+      await save(db);
+    });
+  }
+  claimNotification(n: NotificationRecord) {
+    return serial(async () => {
+      const db = ext(await load());
+      if (db.notifications.some((x) => x.dedupe_key === n.dedupe_key)) return false;
+      db.notifications.push({ ...n, sent_at: now() });
+      await save(db);
+      return true;
     });
   }
 }

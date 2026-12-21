@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC = ["/login", "/auth/callback", "/manifest.webmanifest", "/sw.js", "/offline", "/icons/"];
+// /api/cron authenticates with CRON_SECRET instead of a session.
+const PUBLIC = ["/login", "/auth/callback", "/manifest.webmanifest", "/sw.js", "/offline", "/icons/", "/api/cron/"];
 
 /** Refresh the Supabase session cookie and send signed-out visitors to /login. */
 export async function proxy(request: NextRequest) {

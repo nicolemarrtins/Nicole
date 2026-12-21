@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { EventList } from "@/components/EventList";
+import { addDays } from "@/lib/dates";
+import { eventDays } from "@/lib/events";
 import { loadPage } from "@/lib/page";
 import { loadSnapshot } from "@/lib/snapshot";
 import { weeklyReset } from "@/lib/intelligence";
@@ -10,9 +13,14 @@ import { PageTitle, Section } from "@/components/Section";
 export const dynamic = "force-dynamic";
 
 export default async function Week() {
-  const { store, today, ctx } = await loadPage();
-  const snap = await loadSnapshot(store, today);
+  const { store, today, ctx, tz } = await loadPage();
+  const snap = await loadSnapshot(store, today, tz);
   const w = weeklyReset(snap);
+  const weekEnd = addDays(today, 7);
+  const events = (snap.events ?? []).filter((e) => {
+    const d = eventDays(e, tz);
+    return d.last >= today && d.first <= weekEnd;
+  });
   const empty = !w.mustDo.length && !w.important.length && !w.money.length && !w.work.length && !w.personal.length;
   return (
     <main>
@@ -23,6 +31,9 @@ export default async function Week() {
           {empty ? "Nothing dated for the next seven days." : "Here's what the next seven days hold."}
         </p>
       </PageTitle>
+      {events.length > 0 && (
+        <Section title="On your calendar" count={events.length} tone="lavender"><EventList events={events} tz={tz} today={today} showDay /></Section>
+      )}
       {w.mustDo.length > 0 && <Section title="Must do" count={w.mustDo.length} tone="rose"><ItemList items={w.mustDo} ctx={ctx} dense /></Section>}
       {w.important.length > 0 && <Section title="Important" count={w.important.length} tone="gold"><ItemList items={w.important} ctx={ctx} dense /></Section>}
       {w.money.length > 0 && (

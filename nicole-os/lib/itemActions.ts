@@ -1,0 +1,45 @@
+import "server-only";
+import { nextOccurrence } from "@/lib/recurrence";
+import { NotFoundError, type Store } from "@/lib/store";
+import { isOpen, type Item, type ItemPatch } from "@/lib/types";
+
+/** When a recurring item is completed, create its next occurrence (once). */
+async function spawnNext(store: Store, item: Item): Promise<Item | null> {
+  if (!item.recurrence || !item.due_date) return null;
+  const ref = `recurrence:${item.id}`;
+  const existing = await store.listItems({ sourceRef: ref });
+  if (existing.length) return null;
+  const due = nextOccurrence(item.due_date, item.recurrence);
+  return store.createItem({
+    kind: item.kind, title: item.title, notes: item.notes, area_id: item.area_id, project_id: item.project_id,
+    due_date: due, due_time: item.due_time, priority: item.priority, status: "planned", recurrence: item.recurrence,
+    amount: item.amount, currency: item.currency, waiting_on: item.waiting_on, promised_to: item.promised_to,
+    follow_up_on: item.follow_up_on ? nextOccurrence(item.follow_up_on, item.recurrence) : null,
+    source_type: item.source_type, source_ref: ref, source_text: item.source_text, capture_id: item.capture_id,
+    confidence: item.confidence,
+  });
+}
+
+/** Undo of a completion: remove the occurrence it spawned, if still untouched and open. */
+async function unspawn(store: Store, item: Item) {
+  for (const n of await store.listItems({ sourceRef: `recurrence:${item.id}` })) {
+    if (isOpen(n) && n.updated_at === n.created_at) await store.deleteItem(n.id);
+  }
+}
+
+/** Apply an edit. Completing stamps completed_at and spawns the next repeat; reopening undoes both. */
+export async function updateItemWithEffects(store: Store, id: string, patch: ItemPatch): Promise<{ item: Item; next: Item | null }> {
+  const existing = await store.getItem(id);
+  if (!existing) throw new NotFoundError("Item");
+  if (patch.amount === null) patch.currency = null;
+
+  const completing = patch.status === "completed" && existing.status !== "completed";
+  const reopening = patch.status !== undefined && patch.status !== "completed" && existing.status === "completed";
+  if (completing) patch.completed_at = new Date().toISOString();
+  if (reopening) patch.completed_at = null;
+
+  const item = await store.updateItem(id, patch);
+  const next = completing ? await spawnNext(store, item) : null;
+  if (reopening) await unspawn(store, item);
+  return { item, next };
+}

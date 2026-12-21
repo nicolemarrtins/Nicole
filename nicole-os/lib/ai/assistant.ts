@@ -8,10 +8,12 @@ import { whatAmIForgetting, type Snapshot } from "@/lib/intelligence";
 import { isOpen, KIND_LABEL, type Item, type Memory, type SourceType } from "@/lib/types";
 import { byUrgency, isWaiting, keyDate } from "@/lib/views";
 import { CLAUDE_MODEL, claudeConfigured } from "./extract";
+import { eventDays, eventsOn, eventTimeLabel } from "@/lib/events";
+import type { CalendarEvent } from "@/lib/integrations/types";
 
 export interface AnswerSource {
   id: string;
-  kind: "item" | "memory";
+  kind: "item" | "memory" | "event";
   title: string;
   detail: string | null;
   source: string; // "Nicole OS", "Claude Sync", "Gmail", …
@@ -42,6 +44,35 @@ function itemSource(i: Item, today: string): AnswerSource {
 }
 function memorySource(m: Memory, today: string): AnswerSource {
   return { id: m.id, kind: "memory", title: m.content, detail: m.relevant_on ? relativeLabel(m.relevant_on, today) : "Memory", source: SOURCE_NAME[m.source_type] };
+}
+
+function eventSource(e: CalendarEvent, s: Snapshot): AnswerSource {
+  const tz = s.tz ?? "UTC";
+  const day = eventDays(e, tz).first;
+  return {
+    id: e.id, kind: "event", title: e.title,
+    detail: [relativeLabel(day, s.today), eventTimeLabel(e, tz), e.location].filter(Boolean).join(" · "),
+    source: e.is_mock ? "Calendar (sample)" : "Calendar",
+  };
+}
+
+/** Calendar events between two local days, inclusive. */
+function eventsBetween(s: Snapshot, from: string, to: string): CalendarEvent[] {
+  if (!s.events || !s.tz) return [];
+  return s.events
+    .filter((e) => {
+      const d = eventDays(e, s.tz!);
+      return d.last >= from && d.first <= to;
+    })
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
+
+/** Add calendar events to a list answer. */
+function withEvents(r: Omit<Answer, "engine" | "notice">, events: CalendarEvent[], s: Snapshot, empty: string): Omit<Answer, "engine" | "notice"> {
+  if (!events.length) return r;
+  const lines = events.map((e) => `• ${e.title} — ${eventSource(e, s).detail}`).join("\n");
+  const answer = r.sources.length ? `${r.answer}\n\nOn your calendar:\n${lines}` : `Nothing due${empty}, but on your calendar:\n${lines}`;
+  return { answer, sources: [...r.sources, ...events.map((e) => eventSource(e, s))] };
 }
 
 // ───────────────────────── rules engine ─────────────────────────
@@ -123,11 +154,24 @@ export function answerWithRules(question: string, s: Snapshot): Omit<Answer, "en
     const d = actions.filter((i) => i.due_date && i.due_date >= today && ["deadline", "milestone", "renewal", "payment", "commitment"].includes(i.kind)).sort(byUrgency).slice(0, 12);
     return respond("Upcoming deadlines:", "No upcoming deadlines.", d, today);
   }
+  if (/calendar|meeting|event|what'?s on|schedule|busy|free/.test(q) && !/tomorrow|today/.test(q)) {
+    const ev = eventsBetween(s, today, addDays(today, 7));
+    if (!s.events?.length && !ev.length) return { answer: "Your calendar isn't connected, so I can only see what's in Nicole OS.", sources: [] };
+    if (!ev.length) return { answer: "Nothing on your calendar in the next 7 days.", sources: [] };
+    return { answer: `On your calendar in the next 7 days:\n${ev.map((e) => `• ${e.title} — ${eventSource(e, s).detail}`).join("\n")}`, sources: ev.map((e) => eventSource(e, s)) };
+  }
   if (/tomorrow/.test(q)) {
-    return respond(`For tomorrow (${longDateLabel(addDays(today, 1))}):`, "Nothing scheduled for tomorrow.", dated(addDays(today, 1), addDays(today, 1)), today);
+    const t = addDays(today, 1);
+    return withEvents(
+      respond(`For tomorrow (${longDateLabel(t)}):`, "Nothing scheduled for tomorrow.", dated(t, t), today),
+      s.events && s.tz ? eventsOn(s.events, t, s.tz) : [], s, " tomorrow",
+    );
   }
   if (/this week|next week|coming up|upcoming/.test(q)) {
-    return respond("Coming up in the next 7 days:", "Nothing dated in the next 7 days.", dated(today, addDays(today, 7)), today);
+    return withEvents(
+      respond("Coming up in the next 7 days:", "Nothing dated in the next 7 days.", dated(today, addDays(today, 7)), today),
+      eventsBetween(s, today, addDays(today, 7)), s, " in the next 7 days",
+    );
   }
   if (/changed|since yesterday|new|recent/.test(q)) {
     const since = addDays(today, -1);
@@ -144,10 +188,10 @@ export function answerWithRules(question: string, s: Snapshot): Omit<Answer, "en
     const now = dated(today, today);
     const fu = open.filter((i) => isWaiting(i) && keyDate(i) && keyDate(i)! <= today);
     const all = [...late, ...now, ...fu];
-    return respond(
+    return withEvents(respond(
       [late.length ? `${late.length} overdue` : null, now.length ? `${now.length} for today` : null, fu.length ? `${fu.length} follow-up${fu.length > 1 ? "s" : ""}` : null].filter(Boolean).join(", ") + ":",
       "Nothing is due today. A good moment to pick something from your undated list.", all, today,
-    );
+    ), s.events && s.tz ? eventsOn(s.events, today, s.tz) : [], s, " today");
   }
 
   // Fallback: search items and memories by meaningful words ("when is my next insurance payment?").
@@ -197,7 +241,12 @@ async function answerWithClaude(question: string, history: Turn[], s: Snapshot):
       created: i.created_at.slice(0, 10), source: SOURCE_NAME[i.source_type], notes: i.notes?.slice(0, 200) ?? null,
     }));
   const memories = s.memories.slice(0, 150).map((m) => ({ id: m.id, fact: m.content, date: m.relevant_on, source: SOURCE_NAME[m.source_type] }));
-  const data = JSON.stringify({ today: s.today, weekday: longDateLabel(s.today), items, memories });
+  const tz = s.tz ?? "UTC";
+  const events = (s.events ?? []).slice(0, 150).map((e) => ({
+    id: e.id, title: e.title, day: eventDays(e, tz).first, time: eventTimeLabel(e, tz), location: e.location,
+    source: e.is_mock ? "Calendar (sample data)" : "Calendar",
+  }));
+  const data = JSON.stringify({ today: s.today, weekday: longDateLabel(s.today), timezone: tz, items, memories, calendar_events: events });
 
   const client = new Anthropic({ timeout: 60_000, maxRetries: 1 });
   const res = await client.beta.messages.parse({
@@ -223,6 +272,7 @@ async function answerWithClaude(question: string, history: Turn[], s: Snapshot):
   const sources = [
     ...s.items.filter((i) => ids.has(i.id)).map((i) => itemSource(i, s.today)),
     ...s.memories.filter((m) => ids.has(m.id)).map((m) => memorySource(m, s.today)),
+    ...(s.events ?? []).filter((e) => ids.has(e.id)).map((e) => eventSource(e, s)),
   ];
   return { answer: out.answer.trim(), sources };
 }
