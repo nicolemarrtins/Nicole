@@ -1,5 +1,5 @@
 /* Las Tres — caché offline. Sube VERSION cuando cambien los archivos. */
-const VERSION = "lastres-v3";
+const VERSION = "lastres-v4";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "css/gym.css", "js/data.js", "js/figures.js", "js/firebase-config.js", "js/app.js", "icons/icon.svg", "icons/icon-192.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

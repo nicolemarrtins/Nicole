@@ -176,82 +176,191 @@ window.FIG = (function () {
     }
   };
 
+  /* músculo que trabaja (se ilumina) y pila de pesas de cada máquina (x de la columna) */
+  const FOCUS = {
+    leg_press: ["quad", "glute"], lat_pulldown: ["back", "bicep"], glute_bridge: ["glute"], hip_thrust: ["glute"], chest_press: ["chest", "tricep"],
+    leg_curl: ["ham"], leg_ext: ["quad"], plank: ["core"], side_plank: ["core"], dead_bug: ["core"], goblet_box: ["glute", "quad"], goblet_squat: ["glute", "quad"],
+    seated_row: ["back", "bicep"], db_rdl: ["ham", "glute"], shoulder_press: ["shoulder", "tricep"], abductor: ["gmed"], cable_kickback: ["glute"],
+    step_up: ["glute", "quad"], bicep_curl: ["bicep"], triceps: ["tricep"], lateral_raise: ["shoulder"], split_squat: ["glute", "quad"],
+    assisted_pullup: ["back", "bicep"], db_bench: ["chest", "tricep"], pallof: ["core"], sit_stand: ["quad", "glute"], recumbent_bike: ["quad"],
+    wall_push: ["chest", "tricep"], carry: ["core"], walk_rhythm: [], breath: []
+  };
+  const STACK = { lat_pulldown: [150, 1], seated_row: [166, 1], triceps: [150, 1], pallof: [10, 1], cable_kickback: [152, 1], assisted_pullup: [150, 1],
+    chest_press: [20, 0], shoulder_press: [20, 0], leg_curl: [22, 0], leg_ext: [22, 0], abductor: [170, 0] };
+
+  const SKIN2 = "#d9967b", TOP2 = "#c92c62", LEG2 = "#26101c", SOLE = "#d8ff3e", GLOW = "#d8ff3e";
   const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const mid = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  function unit(a, b) { const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; }
+  const f = (n) => Math.round(n * 10) / 10;
+  const add = (a, v, k) => [a[0] + v[0] * k, a[1] + v[1] * k];
+  const ln = (a, b, w, col, op) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"' + (op ? ' opacity="' + op + '"' : "") + "/>";
+  const pt = (o, ref) => (typeof ref === "string" ? o[ref] : ref);
+  const circ = (c, r, col, op) => '<circle cx="' + f(c[0]) + '" cy="' + f(c[1]) + '" r="' + f(r) + '" fill="' + col + '"' + (op != null ? ' opacity="' + op + '"' : "") + "/>";
+  // extremidad con forma: más gruesa en un extremo que en el otro
+  function limb(a, b, r1, r2, col) {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d;
+    return '<path d="M' + f(a[0] + nx * r1) + " " + f(a[1] + ny * r1) + "L" + f(b[0] + nx * r2) + " " + f(b[1] + ny * r2) + "L" + f(b[0] - nx * r2) + " " + f(b[1] - ny * r2) + "L" + f(a[0] - nx * r1) + " " + f(a[1] - ny * r1) + 'Z" fill="' + col + '"/>' + circ(a, r1, col) + circ(b, r2, col);
+  }
+
   function pose(def, t) {
     const o = {};
     for (const k in def.a) o[k] = lerp(def.a[k], def.b[k] || def.a[k], t);
     const u = unit(o.N, o.P);
-    o.H = [o.N[0] + u[0] * 15, o.N[1] + u[1] * 15];
+    o.u = u; o.fw = def.front ? [0, 0] : [-u[1], u[0]];
+    o.H = add(o.N, u, 15);
     const ft = (A) => (def.front ? [A[0], A[1] + 2] : [A[0] + 11, A[1] + 1]);
     if (!o.T) o.T = ft(o.A);
     if (o.A2 && !o.T2) o.T2 = ft(o.A2);
     return o;
   }
-  function unit(a, b) { const dx = a[0] - b[0], dy = a[1] - b[1], d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; }
-  const f = (n) => Math.round(n * 10) / 10;
-  const ln = (a, b, w, col, op) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"' + (op ? ' opacity="' + op + '"' : "") + "/>";
-  const pt = (o, ref) => (typeof ref === "string" ? o[ref] : ref);
 
-  function propSvg(p, o) {
+  function propSvg(p, o, lift) {
     if (p.t === "rect") return '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="' + p.rr + '" fill="' + p.c + '"/>';
     if (p.t === "line") return ln(pt(o, p.a), pt(o, p.b), p.w, p.c);
-    if (p.t === "circ") { const q = pt(o, p.at); return '<circle cx="' + f(q[0] + p.dx) + '" cy="' + f(q[1] + p.dy) + '" r="' + p.r + '" fill="' + p.c + '"/>'; }
+    if (p.t === "circ") { const q = pt(o, p.at); return circ([q[0] + p.dx, q[1] + p.dy], p.r, p.c); }
     if (p.t === "ring") return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + p.r + '" fill="none" stroke="' + MET + '" stroke-width="4"/>';
     if (p.t === "seg") { const q = o[p.at]; return ln([q[0] + p.a[0], q[1] + p.a[1]], [q[0] + p.b[0], q[1] + p.b[1]], p.w, p.c); }
     if (p.t === "cable") return ln(p.from, o[p.to], p.w || 2, p.c || "#b9b2bd");
     if (p.t === "db") {
-      const q = o[p.at];
-      return p.v
-        ? ln([q[0], q[1] - 9], [q[0], q[1] + 9], 3, DARK) + ln([q[0], q[1] - 11], [q[0], q[1] - 5], 9, DARK) + ln([q[0], q[1] + 5], [q[0], q[1] + 11], 9, DARK)
-        : ln([q[0] - 9, q[1]], [q[0] + 9, q[1]], 3, DARK) + ln([q[0] - 11, q[1]], [q[0] - 5, q[1]], 9, DARK) + ln([q[0] + 5, q[1]], [q[0] + 11, q[1]], 9, DARK);
+      const q = o[p.at], v = p.v ? [0, 1] : [1, 0];
+      return ln(add(q, v, -8), add(q, v, 8), 3, DARK) + ln(add(q, v, -12), add(q, v, -5), 10, DARK) + ln(add(q, v, 5), add(q, v, 12), 10, DARK) + ln(add(q, v, -12), add(q, v, -9), 10, "#5c4f61");
     }
-    if (p.t === "plate") { const q = o[p.at]; return '<circle cx="' + f(q[0]) + '" cy="' + f(q[1] + p.dy) + '" r="13" fill="' + DARK + '"/><circle cx="' + f(q[0]) + '" cy="' + f(q[1] + p.dy) + '" r="4" fill="' + MET + '"/>'; }
-    if (p.t === "air") { const s = o.N[1] < 70 ? 1 : 0.6; return '<g opacity="' + (0.25 + 0.35 * s) + '"><circle cx="' + f(o.H[0] + 26) + '" cy="' + f(o.H[1] - 6) + '" r="' + f(5 + 6 * s) + '" fill="none" stroke="#7fd6ff" stroke-width="3"/></g>'; }
+    if (p.t === "plate") { const q = o[p.at]; return circ([q[0], q[1] + p.dy], 14, DARK) + circ([q[0], q[1] + p.dy], 10, "#3e3242") + circ([q[0], q[1] + p.dy], 4, MET); }
+    if (p.t === "air") { const k = Math.max(0, Math.min(1, (78 - o.N[1]) / 10)); return '<circle cx="' + f(o.H[0] + 26) + '" cy="' + f(o.H[1] - 6) + '" r="' + f(5 + 7 * k) + '" fill="none" stroke="#7fd6ff" stroke-width="3" opacity="' + f(0.3 + 0.5 * k) + '"/>'; }
     return "";
   }
 
-  function body(o, front) {
-    let s = "";
-    const back = 0.55;
-    // lado de atrás
-    if (o.K2) s += ln(o.P, o.K2, 15, LEG, back) + ln(o.K2, o.A2, 12, LEG, back) + ln(o.A2, o.T2, 8, SHOE, 0.8);
-    if (o.E2 && !front) s += ln(o.N, o.E2, 10, SKIN, back) + ln(o.E2, o.W2, 9, SKIN, back);
-    // tronco
-    s += ln(o.N, o.P, 24, TOP);
-    s += ln([o.P[0] + (o.N[0] - o.P[0]) * 0.12, o.P[1] + (o.N[1] - o.P[1]) * 0.12], o.P, 22, LEG);
-    // pierna principal
-    if (!o.K2 || front) {} // nada
-    s += ln(o.P, o.K, 16, LEG) + ln(o.K, o.A, 13, LEG) + ln(o.A, o.T, 8, SHOE);
-    if (front && o.K2) s += ln(o.P, o.K2, 16, LEG) + ln(o.K2, o.A2, 13, LEG) + ln(o.A2, o.T2, 8, SHOE);
-    // cabeza
-    const u = unit(o.N, o.P);
-    const bun = front ? [o.H[0], o.H[1] - 12] : [o.H[0] + u[0] * 6 - u[1] * 8, o.H[1] + u[1] * 6 + u[0] * 8];
-    const tail = front ? null : [o.H[0] - u[1] * 13 - u[0] * 2, o.H[1] + u[0] * 13 - u[1] * 2];
-    s += '<circle cx="' + f(bun[0]) + '" cy="' + f(bun[1]) + '" r="6" fill="' + HAIR + '"/>';
-    if (tail) s += ln(bun, tail, 5, HAIR);
-    s += '<circle cx="' + f(o.H[0]) + '" cy="' + f(o.H[1]) + '" r="10.5" fill="' + SKIN + '"/>';
-    // brazos
-    if (front && o.E2) {
-      const sl = [o.N[0] - 9, o.N[1] + 3], sr = [o.N[0] + 9, o.N[1] + 3];
-      s += ln(sl, o.E, 10, SKIN) + ln(o.E, o.W, 9, SKIN) + ln(sr, o.E2, 10, SKIN) + ln(o.E2, o.W2, 9, SKIN);
-    } else {
-      s += ln(o.N, o.E, 10, SKIN) + ln(o.E, o.W, 9, SKIN);
+  function stack(x, own, lift) {
+    let s = own ? '<rect x="' + (x - 3) + '" y="56" width="21" height="92" rx="4" fill="#4c4150"/>' : "";
+    const px = x - 2, w = 19;
+    for (let i = 0; i < 8; i++) {
+      const y = 140 - i * 5.2, up = i >= 6 ? lift : 0;
+      s += '<rect x="' + px + '" y="' + f(y - up) + '" width="' + w + '" height="4.2" rx="1.2" fill="' + (i >= 6 ? "#8d8792" : "#6a5f70") + '"/>';
     }
+    s += ln([x + 7.5, 104 - lift], [x + 7.5, own ? 56 : -12], 2, "#b9b2bd");
     return s;
   }
 
-  function frame(id, t) {
+  function glowAt(o, m, front) {
+    const fw = o.fw, bk = [-fw[0], -fw[1]];
+    switch (m) {
+      case "glute": return [add(add(o.P, bk, 7), o.u, 3)];
+      case "quad": return [add(mid(o.P, o.K, 0.5), fw, 4)];
+      case "ham": return [add(mid(o.P, o.K, 0.5), bk, 4)];
+      case "back": return [add(mid(o.N, o.P, 0.35), bk, 7)];
+      case "chest": return [add(add(o.N, fw, 7), o.u, -7)];
+      case "core": return [add(mid(o.N, o.P, 0.6), fw, front ? 0 : 6)];
+      case "shoulder": return front ? [[o.N[0] - 12, o.N[1] + 3], [o.N[0] + 12, o.N[1] + 3]] : [o.N];
+      case "bicep": return [add(mid(o.N, o.E, 0.55), fw, 2)];
+      case "tricep": return [add(mid(o.N, o.E, 0.55), bk, 2)];
+      case "gmed": return [[o.P[0] - 13, o.P[1] - 2], [o.P[0] + 13, o.P[1] - 2]];
+    }
+    return [];
+  }
+
+  function head(o, front, sway) {
+    const u = o.u, fw = o.fw, bk = [-fw[0], -fw[1]], H = o.H;
+    let s = limb(o.N, add(o.N, u, 8), 4.5, 4, SKIN);
+    if (front) {
+      s += circ([H[0], H[1] - 9], 7, HAIR) + circ(H, 10.5, SKIN) + '<path d="M' + f(H[0] - 10.5) + " " + f(H[1] - 1) + "Q" + f(H[0]) + " " + f(H[1] - 16) + " " + f(H[0] + 10.5) + " " + f(H[1] - 1) + 'Z" fill="' + HAIR + '"/>' +
+        circ([H[0] - 3.8, H[1] + 2], 1.3, DARK) + circ([H[0] + 3.8, H[1] + 2], 1.3, DARK) + circ([H[0] - 6, H[1] + 5], 2.2, "#ff8fb0", 0.6) + circ([H[0] + 6, H[1] + 5], 2.2, "#ff8fb0", 0.6);
+      return s;
+    }
+    // cola de caballo con un poco de balanceo
+    const root = add(add(H, bk, 8), u, 5), g = [0.25 * bk[0], 1], gl = Math.hypot(g[0], g[1]);
+    const tip = add(add(root, bk, 9 + sway * 2), [g[0] / gl, g[1] / gl], 9 + sway * 3);
+    s += limb(root, mid(root, tip, 0.5), 4.2, 3.6, HAIR) + limb(mid(root, tip, 0.5), tip, 3.6, 1.8, HAIR);
+    s += circ(H, 10.5, SKIN);
+    // pelo: casquete en la parte de atrás y de arriba
+    const a1 = add(add(H, fw, 4), u, 10), a2 = add(add(H, bk, 10.5), u, -1);
+    s += '<path d="M' + f(a1[0]) + " " + f(a1[1]) + "A10.8 10.8 0 0 0 " + f(a2[0]) + " " + f(a2[1]) + "Q" + f(H[0] + u[0] * 2) + " " + f(H[1] + u[1] * 2) + " " + f(a1[0]) + " " + f(a1[1]) + 'Z" fill="' + HAIR + '"/>';
+    const eye = add(add(H, fw, 6), u, 1.5), nose = add(add(H, fw, 10.3), u, -0.5);
+    s += circ(eye, 1.3, DARK) + circ(nose, 1.6, SKIN) + circ(add(add(H, fw, 4), u, -3), 2.2, "#ff8fb0", 0.55);
+    return s;
+  }
+
+  function body(o, front, sway) {
+    let s = "";
+    const shoe = (A, T, back) => limb(A, T, 4.6, 3.6, back ? "#e9e2ea" : SHOE) + ln(add(A, [0, 1], 4), add(T, [0, 1], 3.4), 2.2, SOLE);
+    if (!front) {
+      if (o.K2) s += limb(o.P, o.K2, 9, 6.2, LEG2) + limb(o.K2, mid(o.K2, o.A2, 0.45), 6.2, 6, LEG2) + limb(mid(o.K2, o.A2, 0.45), o.A2, 6, 4.2, LEG2) + shoe(o.A2, o.T2, true);
+      if (o.E2) s += limb(o.N, o.E2, 5.2, 4, SKIN2) + limb(o.E2, o.W2, 4, 3.2, SKIN2) + circ(o.W2, 3.8, SKIN2);
+    }
+    // piernas
+    const leg = (P, K, A, T) => limb(P, K, 9.5, 6.4, LEG) + limb(K, mid(K, A, 0.45), 6.4, 6.1, LEG) + limb(mid(K, A, 0.45), A, 6.1, 4.3, LEG) + shoe(A, T);
+    if (front) {
+      s += leg([o.P[0] - 6, o.P[1]], o.K, o.A, o.T) + leg([o.P[0] + 6, o.P[1]], o.K2, o.A2, o.T2);
+      const N = o.N, P = o.P, w = mid(N, P, 0.62);
+      s += '<path d="M' + f(N[0] - 14) + " " + f(N[1] - 2) + "Q" + f(N[0]) + " " + f(N[1] - 6) + " " + f(N[0] + 14) + " " + f(N[1] - 2) + "L" + f(w[0] + 9) + " " + f(w[1]) + "L" + f(w[0] - 9) + " " + f(w[1]) + 'Z" fill="' + TOP + '"/>';
+      s += '<path d="M' + f(w[0] - 9.5) + " " + f(w[1] - 1) + "L" + f(w[0] + 9.5) + " " + f(w[1] - 1) + "L" + f(P[0] + 13) + " " + f(P[1] + 3) + "L" + f(P[0] - 13) + " " + f(P[1] + 3) + 'Z" fill="' + LEG + '"/>';
+      s += ln([w[0] - 9, w[1]], [w[0] + 9, w[1]], 3, SKIN);
+    } else {
+      s += leg(o.P, o.K, o.A, o.T);
+      const w = mid(o.N, o.P, 0.62);
+      s += limb(w, o.P, 9.6, 11.2, LEG) + limb(o.N, mid(o.N, o.P, 0.66), 11.5, 9.2, TOP);
+      s += ln(add(add(o.N, o.fw, 9), o.u, -2), add(add(w, o.fw, 7), o.u, 2), 2, "#ff7aa6", 0.9);
+    }
+    s += head(o, front, sway);
+    // brazos
+    const arm = (S, E, W) => limb(S, E, 5.4, 4.2, SKIN) + limb(E, W, 4.2, 3.3, SKIN) + circ(W, 4, SKIN);
+    if (front) s += arm([o.N[0] - 12, o.N[1] + 2], o.E, o.W) + arm([o.N[0] + 12, o.N[1] + 2], o.E2, o.W2) + circ([o.N[0] - 12, o.N[1] + 2], 6, TOP) + circ([o.N[0] + 12, o.N[1] + 2], 6, TOP);
+    else s += arm(o.N, o.E, o.W) + circ(o.N, 6.2, TOP);
+    return s;
+  }
+
+  // la articulación que más se mueve guía la flecha
+  const LEAD = {};
+  function lead(id) {
+    if (LEAD[id]) return LEAD[id];
+    const d = P[id]; let best = "W", bd = 0;
+    ["W", "A", "P", "K", "N"].forEach((k) => { if (!d.a[k] || !d.b[k]) return; const m = Math.hypot(d.b[k][0] - d.a[k][0], d.b[k][1] - d.a[k][1]); if (m > bd) { bd = m; best = k; } });
+    return (LEAD[id] = bd > 12 ? best : null);
+  }
+  function arrow(id, dir) {
+    const k = lead(id); if (!k) return "";
+    const a = P[id].a[k], b = P[id].b[k], v = unit(b, a);
+    let n = [-v[1], v[0]];
+    const c = mid(P[id].a.N, P[id].a.P, 0.5), m = mid(a, b, 0.5);
+    if (n[0] * (m[0] - c[0]) + n[1] * (m[1] - c[1]) < 0) n = [-n[0], -n[1]];
+    const off = 16, s0 = add(add(a, n, off), v, 6), s1 = add(add(b, n, off), v, -6);
+    const from = dir > 0 ? s0 : s1, to = dir > 0 ? s1 : s0, dv = dir > 0 ? v : [-v[0], -v[1]];
+    const h1 = add(add(to, dv, -6), n, 4), h2 = add(add(to, dv, -6), n, -4);
+    return '<g opacity=".55">' + ln(from, to, 2.5, "#ff3d7f") + '<path d="M' + f(to[0]) + " " + f(to[1]) + "L" + f(h1[0]) + " " + f(h1[1]) + "L" + f(h2[0]) + " " + f(h2[1]) + 'Z" fill="#ff3d7f"/></g>';
+  }
+
+  // ritmo de una repetición: sube (1 s), aguanta, baja despacio (2 s), pausa
+  const PERIOD = 3600;
+  const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * x);
+  function timing(ph) {
+    if (ph < 0.3) return { t: ease(ph / 0.3), dir: 1, k: ph / 0.3 };
+    if (ph < 0.42) return { t: 1, dir: 1, k: 1 };
+    if (ph < 0.9) return { t: 1 - ease((ph - 0.42) / 0.48), dir: -1, k: 1 - (ph - 0.42) / 0.48 };
+    return { t: 0, dir: 1, k: 0 };
+  }
+
+  function frame(id, t, dir, sway) {
     const def = P[id];
     if (!def) return "";
     const o = pose(def, t);
-    const before = def.props.filter((p) => p.t === "rect" || p.t === "line" || p.t === "ring" || (p.t === "seg" && p.c !== DARK)).map((p) => propSvg(p, o)).join("");
-    const after = def.props.filter((p) => !(p.t === "rect" || p.t === "line" || p.t === "ring" || (p.t === "seg" && p.c !== DARK))).map((p) => propSvg(p, o)).join("");
-    return '<ellipse cx="100" cy="149" rx="84" ry="5" fill="currentColor" opacity=".08"/>' + before + body(o, def.front) + after;
+    const isBack = (p) => p.t === "rect" || p.t === "line" || p.t === "ring" || (p.t === "seg" && p.c !== DARK);
+    const st = STACK[id], lift = t * 16;
+    let s = '<rect x="-20" y="148" width="240" height="10" fill="currentColor" opacity=".05"/>';
+    s += '<ellipse cx="' + f((o.P[0] + o.A[0]) / 2) + '" cy="149" rx="' + (def.front ? 40 : 52) + '" ry="5" fill="currentColor" opacity=".1"/>';
+    if (st) s += stack(st[0], !st[1], lift);
+    s += def.props.filter(isBack).map((p) => propSvg(p, o)).join("");
+    if (st && st[1]) s += stack(st[0], false, lift);
+    s += body(o, def.front, sway == null ? t : sway);
+    s += def.props.filter((p) => !isBack(p)).map((p) => propSvg(p, o)).join("");
+    const g = (FOCUS[id] || []).flatMap((m) => glowAt(o, m, def.front));
+    s += g.map((c) => '<circle cx="' + f(c[0]) + '" cy="' + f(c[1]) + '" r="' + f(9 + 3 * t) + '" fill="url(#lt-glow)" opacity="' + f(0.45 + 0.55 * t) + '"/>').join("");
+    if (dir) s += arrow(id, dir);
+    return s;
   }
 
   function svg(id, cls) {
     if (!P[id]) return "";
-    return '<svg class="' + (cls || "fig") + '" data-fig="' + id + '" viewBox="0 -24 200 178" role="img" aria-label="Ilustración del movimiento">' + frame(id, 0) + "</svg>";
+    return '<svg class="' + (cls || "fig") + '" data-fig="' + id + '" viewBox="0 -24 200 178" role="img" aria-label="Ilustración del movimiento"><defs><radialGradient id="lt-glow"><stop offset="0" stop-color="#e6ff4a" stop-opacity=".95"/><stop offset=".45" stop-color="#d8ff3e" stop-opacity=".6"/><stop offset="1" stop-color="#d8ff3e" stop-opacity="0"/></radialGradient></defs><g class="fr">' + frame(id, 0.5, 0) + "</g></svg>";
   }
 
   // animación: solo las figuras visibles
@@ -260,14 +369,21 @@ window.FIG = (function () {
   const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? live.add(e.target) : live.delete(e.target)))) : null;
   function watch(root) {
     (root || document).querySelectorAll("svg[data-fig]").forEach((el) => {
-      if (reduce) { el.innerHTML = frame(el.dataset.fig, 1); return; }
+      if (reduce) { el.querySelector(".fr").innerHTML = frame(el.dataset.fig, 1, 0); return; }
       if (io) io.observe(el); else live.add(el);
     });
   }
+  let lastT = 0;
   function tick(ms) {
-    const ph = (ms % 2800) / 2800;
-    const t = 0.5 - 0.5 * Math.cos(ph * 2 * Math.PI);
-    live.forEach((el) => { if (!el.isConnected) { live.delete(el); if (io) io.unobserve(el); return; } el.innerHTML = frame(el.dataset.fig, t); });
+    if (ms - lastT > 30) {
+      lastT = ms;
+      const tm = timing((ms % PERIOD) / PERIOD);
+      const sway = 0.5 + 0.5 * Math.sin((ms / PERIOD) * 2 * Math.PI - 0.9);
+      live.forEach((el) => {
+        if (!el.isConnected) { live.delete(el); if (io) io.unobserve(el); return; }
+        const fr = el.querySelector(".fr"); if (fr) fr.innerHTML = frame(el.dataset.fig, tm.t, el.classList.contains("big") ? tm.dir : 0, sway);
+      });
+    }
     requestAnimationFrame(tick);
   }
   if (!reduce) requestAnimationFrame(tick);

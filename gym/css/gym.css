@@ -104,6 +104,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 /* figuras */
 .fig{display:block;width:100%;height:auto;color:var(--ink)}
+.cap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);margin:-8px 0 14px}
+.cap i{width:12px;height:12px;border-radius:50%;background:radial-gradient(#e6ff4a,#d8ff3e 45%,transparent 70%);flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 .stage{background:var(--stage);border-radius:28px;padding:8px 10% 0;margin-bottom:16px}
 .stage .fig{max-height:min(42vh,340px);margin:0 auto}
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,170px);gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 14px;margin:4px -2px 0}

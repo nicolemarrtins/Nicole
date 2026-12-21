@@ -241,7 +241,7 @@
     const e = G.EX[id]; if (!e) return;
     const s = $("#sheet");
     s.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-label="' + esc(e.name) + '"><button type="button" class="x" data-act="close" aria-label="Cerrar">×</button>' +
-      '<div class="stage">' + fig(id, "fig big") + "</div><h2>" + esc(e.name) + '</h2><p class="soft">' + esc(e.pt) + " · " + esc(e.zone) + "</p>" + howTo(e) + "</div>";
+      '<div class="stage">' + fig(id, "fig big") + '</div><p class="cap"><i></i>Lo que brilla es el músculo que trabaja · sube en 1 s, aguanta, baja en 2 s</p><h2>' + esc(e.name) + '</h2><p class="soft">' + esc(e.pt) + " · " + esc(e.zone) + "</p>" + howTo(e) + "</div>";
     s.hidden = false; F.watch(s); s.querySelector(".x").focus();
   }
   function closeEx() { const s = $("#sheet"); s.hidden = true; s.innerHTML = ""; }
@@ -346,7 +346,7 @@
         '<div class="nav"><span></span><button type="button" class="btn big" data-act="go" data-s="1">Primer ejercicio →</button></div>';
     } else if (step <= n) {
       const i = step - 1, it = items[i], e = G.EX[it.id], st = d.ex[i];
-      h += '<div class="stage">' + fig(it.id, "fig big") + "</div>" +
+      h += '<div class="stage">' + fig(it.id, "fig big") + "</div>" + '<p class="cap"><i></i>Lo que brilla es el músculo que trabaja · sube en 1 s, aguanta, baja en 2 s</p>' +
         '<div class="ex-head"><div><h1>' + esc(e.name) + '</h1><p class="soft">' + esc(e.pt) + '</p></div><div class="target"><b>' + st.sets.length + " × " + esc(it.reps) + "</b><span>descanso " + restFor(it, d.light) + " s</span></div></div>" +
         (it.id === "assisted_pullup" ? '<p class="hint">En esta máquina, más peso = más ayuda.</p>' : "") + hintFor(p, it, d);
       if (p.plan === "suave" && i === 3) h += '<div class="pause"><p><b>Pausa larga (opcional).</b> 3 minutos sentada, agua y una canción. Si hoy ya es suficiente, puedes terminar: también cuenta.</p><button type="button" class="btn small berry" data-act="pause">Pausa de 3 min</button></div>';
