@@ -1,0 +1,17 @@
+{
+  "name": "Las Tres gym",
+  "short_name": "Las Tres",
+  "description": "Nuestro programa de gimnasio de 12 semanas.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a3124a",
+  "theme_color": "#a3124a",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
