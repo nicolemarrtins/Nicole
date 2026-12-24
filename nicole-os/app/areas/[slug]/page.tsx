@@ -27,7 +27,14 @@ export default async function AreaPage({ params }: { params: Promise<{ slug: str
   return (
     <main>
       <Link href="/areas" className="label inline-block pt-3">← Areas</Link>
-      <PageTitle title={`${area.emoji}  ${area.name}`} />
+      <PageTitle title={`${area.emoji}  ${area.name}`}>
+        {area.slug === "work" && (
+          <p className="mt-2 text-[0.88rem] text-cocoa">
+            Work isn&apos;t connected to your employer&apos;s systems.{" "}
+            <Link href="/sync" className="font-semibold text-choc underline decoration-line underline-offset-4">Import a Claude Project Sync</Link>
+          </p>
+        )}
+      </PageTitle>
 
       <Section title="Open" count={open.length}>
         <ItemList items={open} ctx={ctx} showArea={false} empty={`Nothing open in ${area.name}.`} />

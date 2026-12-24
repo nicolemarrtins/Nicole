@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   DEFAULT_AREAS, OPEN_STATUSES,
-  type Area, type Capture, type Item, type Memory, type Project,
+  type Area, type Capture, type Item, type Memory, type Project, type SyncImport,
 } from "@/lib/types";
 import { NotFoundError, type ItemFilter, type Store } from "./types";
 import type {
@@ -30,12 +30,13 @@ interface DB {
   transactions?: Transaction[];
   push?: PushSubscriptionRecord[];
   notifications?: (NotificationRecord & { sent_at: string })[];
+  imports?: SyncImport[];
 }
 
 /** Phase 3 collections, created on first use. */
 function ext(db: DB) {
   db.integrations ??= []; db.secrets ??= []; db.events ??= []; db.emails ??= [];
-  db.transactions ??= []; db.push ??= []; db.notifications ??= [];
+  db.transactions ??= []; db.push ??= []; db.notifications ??= []; db.imports ??= [];
   return db as Required<DB>;
 }
 
@@ -394,6 +395,40 @@ export class LocalStore implements Store {
       db.notifications.push({ ...n, sent_at: now() });
       await save(db);
       return true;
+    });
+  }
+
+  // ───────────────────────── Phase 4: Claude Sync imports ─────────────────────────
+
+  async listImports(f: { limit?: number; fingerprint?: string } = {}) {
+    let list = ext(await load()).imports;
+    if (f.fingerprint) list = list.filter((i) => i.fingerprint === f.fingerprint);
+    list = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return f.limit ? list.slice(0, f.limit) : list;
+  }
+  async getImport(id: string) {
+    return ext(await load()).imports.find((i) => i.id === id) ?? null;
+  }
+  createImport(i: { raw_text: string; fingerprint: string; preview: unknown; project_id?: string | null }) {
+    return serial(async () => {
+      const db = ext(await load());
+      const rec: SyncImport = {
+        id: randomUUID(), project_id: i.project_id ?? null, raw_text: i.raw_text, fingerprint: i.fingerprint,
+        preview: i.preview, status: "preview", result: null, created_at: now(), applied_at: null,
+      };
+      db.imports.push(rec);
+      await save(db);
+      return rec;
+    });
+  }
+  updateImport(id: string, patch: Partial<Omit<SyncImport, "id" | "created_at" | "raw_text">>) {
+    return serial(async () => {
+      const db = ext(await load());
+      const rec = db.imports.find((x) => x.id === id);
+      if (!rec) throw new NotFoundError("Import");
+      Object.assign(rec, patch);
+      await save(db);
+      return rec;
     });
   }
 }

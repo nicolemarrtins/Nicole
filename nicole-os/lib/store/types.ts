@@ -1,6 +1,6 @@
 import type {
   Area, Capture, CapturePatch, Item, ItemPatch, Memory, NewItem, NewMemory, NewProject, Project,
-  SourceType,
+  SourceType, SyncImport,
 } from "@/lib/types";
 import type { IntegrationData } from "@/lib/integrations/types";
 
@@ -43,6 +43,11 @@ export interface Store extends IntegrationData {
   getCapture(id: string): Promise<Capture | null>;
   createCapture(c: { raw_text: string; source_type?: SourceType; source_ref?: string | null }): Promise<Capture>;
   updateCapture(id: string, patch: CapturePatch): Promise<Capture>;
+
+  listImports(f?: { limit?: number; fingerprint?: string }): Promise<SyncImport[]>;
+  getImport(id: string): Promise<SyncImport | null>;
+  createImport(i: { raw_text: string; fingerprint: string; preview: unknown; project_id?: string | null }): Promise<SyncImport>;
+  updateImport(id: string, patch: Partial<Omit<SyncImport, "id" | "created_at" | "raw_text">>): Promise<SyncImport>;
 }
 
 export class NotFoundError extends Error {

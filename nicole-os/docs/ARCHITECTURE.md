@@ -58,7 +58,7 @@ None of substance. Two notes:
 
 ## 2. Database schema
 
-Full SQL: `supabase/migrations/0001_init.sql`, `0002_money_recurrence.sql`, `0003_integrations.sql` (run in order). Every table has `user_id`
+Full SQL: `supabase/migrations/0001_init.sql`, `0002_money_recurrence.sql`, `0003_integrations.sql`, `0004_claude_sync.sql` (run in order). Every table has `user_id`
 referencing `auth.users`, and RLS policies restrict all access to
 `user_id = auth.uid()`.
 
@@ -160,7 +160,7 @@ CAPTURE ─▶ UNDERSTAND ─▶ STRUCTURE ─▶ CONFIRM ─▶ REMIND
 
 ---
 
-## 4. Integration architecture (Phase 3 built; Claude Sync is Phase 4)
+## 4. Integration architecture
 
 `lib/integrations/` holds one module per concern:
 
@@ -196,7 +196,21 @@ How each source flows:
   `user_id` explicitly instead of relying on RLS alone.
 * **SMS / iMessage** — not available to web apps or normal iOS apps. Not simulated.
 * **Work** — no connection to corporate Microsoft 365. Work arrives through manual capture, pasted notes and
-  **Claude Project Sync** (Phase 4).
+  **Claude Project Sync** (below).
+
+### Claude Project Sync (Phase 4)
+
+`lib/sync/` — pure modules, no network, no AI:
+
+| Module | Role |
+|---|---|
+| `format.ts` | The import format: section headings and synonyms, and the reusable `SYNC_PROMPT` (the brief's wording plus the exact template) |
+| `parse.ts` | `parseSync(text, today)`: headings with or without `#`, bold or a colon; `*`/`-`/`•`/numbered bullets; `[x]` = done; fields after `—`, `-` or `\|` (date, "to Sofia", "every month", "follow up: 5 Jan"); several `PROJECT:` blocks. A date already passed this year stays this year; vague ones ("February", "Q1") are kept as text in the notes, never turned into a day. Anything unplaceable goes to `unparsed` with a reason |
+| `plan.ts` | `planSync(parsed, data)`: per line `create` / `update` (fills gaps, moves a date, files into the project) / `complete` / `unchanged` / `skip`, using `findDuplicate` — first within the project by title, then across open items by title + date, and only between compatible kinds (a risk never matches a milestone). Open items from earlier syncs not mentioned now appear as "not in this sync", unticked |
+| `apply.ts` | `previewSync` saves the paste verbatim (`imports`, status `preview`) before anything else; `applySync` **re-plans against current data**, so a second paste or a double tap creates nothing, then writes only the kept rows. Completions use `updateItemWithEffects` (repeats spawn their next occurrence) |
+| `detect.ts` | Lets quick capture hand a pasted sync to `/sync` instead of free-text extraction |
+
+Imported records carry `source_type = claude_sync`, `source_ref = sync:<import id>`, `source_text` = project + original line, and `confidence`. CONTEXT lines become memories; STATUS becomes a dated project note; DEPENDENCIES are stored as risks marked "Dependency". Priority from Claude is ignored; importance is computed as for everything else. API: `POST /api/sync` (preview) and `POST /api/sync/[id]` with `apply` + kept keys, or `discard`. The briefing counts syncs applied since yesterday ("2 imported project updates"); *What am I forgetting?* cites "Source: Claude Sync", asks about recent sync risks, and flags projects whose last sync is over two weeks old with items still open.
 
 Connection states shown in Settings: *Not configured* (names the missing server settings), *Not connected*,
 *Connected* (account, last sync), *Needs attention* (the stored error, with Reconnect), and
@@ -288,5 +302,5 @@ supabase/migrations/    SQL schema + RLS
 | 1 Foundation | Auth, schema, areas, items, projects, memories, quick capture (text + voice), AI classification with fallback, dedupe on capture, dashboard, mobile UI, PWA shell, offline capture queue | **Built** |
 | 2 Personal intelligence | Amounts + Money Radar, recurrence (completing spawns the next one, Undo removes it), waiting-for follow-ups, what-am-I-forgetting, daily briefing, evening check-in, weekly reset, assistant with sources | **Built** |
 | 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter (TrueLayer), scheduled sync, sample data | **Built** (TrueLayer untested against the live service) |
-| 4 Claude Sync | Import format, parser, preview, dedupe, project sync | Next |
-| 5 Polish | Motion, empty/loading states, accessibility pass, performance | Planned |
+| 4 Claude Sync | Import format + reusable prompt, deterministic parser, import preview (add all / review / discard), dedupe and updates, done/stale handling, source tracking, briefing + forgetting integration | **Built** |
+| 5 Polish | Motion, empty/loading states, accessibility pass, performance | Next |

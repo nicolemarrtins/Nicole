@@ -28,6 +28,7 @@ export default async function AI({ searchParams }: { searchParams: Promise<{ q?:
           ["/briefing", "Daily briefing"],
           ["/checkin", "Evening check-in"],
           ["/week", "Weekly reset"],
+          ["/sync", "Claude Project Sync"],
         ].map(([href, label]) => (
           <Link key={href} href={href} className="rounded-xl bg-cream/80 px-4 py-3 font-semibold text-choc">{label}</Link>
         ))}

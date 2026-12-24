@@ -53,7 +53,14 @@ export default async function BriefingPage() {
           muted={!b.moneyToday.length && !b.moneyWeek.length}
         />
         <Line emoji="⏳" label="Waiting" value={b.followUps.length ? `${plural(b.followUps.length, "follow-up")} due` : "No follow-ups today"} muted={!b.followUps.length} />
-        <Line emoji="💼" label="Work" value={b.work.length ? `${plural(b.work.length, "item")} in the next two days` : "Quiet"} muted={!b.work.length} />
+        <Line
+          emoji="💼" label="Work"
+          value={[
+            b.workUpdates.count ? `${plural(b.workUpdates.count, "imported project update")}${b.workUpdates.projects.length ? ` (${b.workUpdates.projects.join(", ")})` : ""}` : null,
+            b.work.length ? `${plural(b.work.length, "item")} due in the next two days` : null,
+          ].filter(Boolean).join(" · ") || "Quiet"}
+          muted={!b.work.length && !b.workUpdates.count}
+        />
         <Line
           emoji="📩" label="Email"
           value={on("gmail") ? (emailSuggestions ? `${plural(emailSuggestions, "suggestion")} to review` : "Nothing needs you") : "Not connected"}

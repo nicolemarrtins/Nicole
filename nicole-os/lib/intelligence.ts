@@ -2,7 +2,7 @@ import { addDays, diffDays, relativeLabel } from "@/lib/dates";
 import { formatMoney } from "@/lib/format";
 import { tokens } from "@/lib/dedupe";
 import { monthlyFactor } from "@/lib/recurrence";
-import { isOpen, type Area, type Capture, type Item, type Memory, type Project } from "@/lib/types";
+import { isOpen, type Area, type Capture, type Item, type Memory, type Project, type SyncImport } from "@/lib/types";
 import { byUrgency, isWaiting, keyDate } from "@/lib/views";
 import { detectRecurring, matchPayments } from "@/lib/bank";
 import { eventsOn } from "@/lib/events";
@@ -24,6 +24,8 @@ export interface Snapshot {
   events?: CalendarEvent[];
   transactions?: Transaction[];
   tz?: string;
+  /** Phase 4: recent Claude Project Syncs. */
+  imports?: SyncImport[];
 }
 
 // ───────────────────────── importance ─────────────────────────
@@ -85,11 +87,13 @@ export function whatAmIForgetting(s: Snapshot, limit = 12): Finding[] {
   const out: Finding[] = [];
   const open = s.items.filter(ACTIONABLE);
   const seen = new Set<string>();
+  const fromSync = new Set(s.items.filter((i) => i.source_type === "claude_sync").map((i) => i.id));
   const add = (f: Finding) => {
     const key = f.itemId ?? f.memoryId ?? f.captureId ?? f.projectId ?? f.title;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ ...f, score: Math.round(f.score * 100) / 100 });
+    const reason = f.itemId && fromSync.has(f.itemId) && !f.reason.includes("Claude Sync") ? `${f.reason} · Source: Claude Sync` : f.reason;
+    out.push({ ...f, reason, score: Math.round(f.score * 100) / 100 });
   };
   const money = (i: Item) => (i.amount != null ? ` (${formatMoney(i.amount, i.currency)})` : "");
 
@@ -141,6 +145,14 @@ export function whatAmIForgetting(s: Snapshot, limit = 12): Finding[] {
     }
   }
 
+  // Imported Claude updates: risks Claude flagged, in projects that are still active.
+  const activeProjects = new Map(s.projects.filter((p) => p.status === "active").map((p) => [p.id, p]));
+  for (const i of s.items) {
+    if (i.kind !== "risk" || !isOpen(i) || i.source_type !== "claude_sync" || !i.project_id || !activeProjects.has(i.project_id)) continue;
+    if (diffDays(today, i.created_at.slice(0, 10)) > 45) continue;
+    add({ certainty: "possible", itemId: i.id, title: i.title, reason: `Risk raised for ${activeProjects.get(i.project_id)!.name} in a Claude Sync — is anything planned to handle it?`, score: 0.42 });
+  }
+
   // INFERRED — not stated anywhere; derived. Presented as a question, never as fact.
   for (const m of s.memories) {
     if (!m.relevant_on) continue;
@@ -170,6 +182,22 @@ export function whatAmIForgetting(s: Snapshot, limit = 12): Finding[] {
     });
   }
 
+  // A project kept up to date through Claude Sync that hasn't had one for a while.
+  const lastSync = new Map<string, string>();
+  for (const imp of s.imports ?? []) {
+    if (imp.status !== "applied" || !imp.applied_at || !imp.project_id) continue;
+    const d = imp.applied_at.slice(0, 10);
+    if (!lastSync.has(imp.project_id) || lastSync.get(imp.project_id)! < d) lastSync.set(imp.project_id, d);
+  }
+  for (const [pid, d] of lastSync) {
+    const p = activeProjects.get(pid);
+    const age = diffDays(today, d);
+    if (!p || age < 14) continue;
+    const openFromSync = s.items.filter((i) => i.project_id === pid && fromSync.has(i.id) && ACTIONABLE(i)).length;
+    if (!openFromSync) continue;
+    add({ certainty: "inferred", projectId: pid, title: p.name, reason: `Last Claude Sync was ${age} days ago and ${openFromSync} item${openFromSync > 1 ? "s" : ""} from it ${openFromSync > 1 ? "are" : "is"} still open — they may be out of date`, score: 0.32 });
+  }
+
   const order: Record<Certainty, number> = { confirmed: 0, possible: 1, inferred: 2 };
   return out.sort((a, b) => order[a.certainty] - order[b.certainty] || b.score - a.score).slice(0, limit);
 }
@@ -183,6 +211,8 @@ export interface Briefing {
   moneyWeek: Item[];
   followUps: Item[];
   work: Item[];
+  /** Claude Syncs applied since yesterday, with the projects they touched. */
+  workUpdates: { count: number; projects: string[] };
   dontForget: Finding | null;
   pendingCaptures: number;
   events: CalendarEvent[];
@@ -206,10 +236,19 @@ export function dailyBriefing(s: Snapshot): Briefing {
     moneyWeek: money.filter((i) => i.due_date && i.due_date > today && i.due_date <= addDays(today, 7)).sort(byUrgency),
     followUps: open.filter((i) => isWaiting(i) && keyDate(i) && keyDate(i)! <= today),
     work: work ? actions.filter((i) => i.area_id === work.id && i.due_date && i.due_date <= addDays(today, 2)).sort(byUrgency) : [],
+    workUpdates: recentSyncs(s),
     dontForget,
     pendingCaptures: s.captures.filter((c) => ["pending", "proposed", "failed"].includes(c.status)).length,
     events: s.events && s.tz ? eventsOn(s.events, today, s.tz) : [],
   };
+}
+
+function recentSyncs(s: Snapshot): { count: number; projects: string[] } {
+  const since = addDays(s.today, -1);
+  const recent = (s.imports ?? []).filter((i) => i.status === "applied" && i.applied_at && i.applied_at.slice(0, 10) >= since &&
+    i.result && i.result.created + i.result.updated + i.result.completed + i.result.memories > 0);
+  const names = [...new Set(recent.map((i) => s.projects.find((p) => p.id === i.project_id)?.name).filter((n): n is string => Boolean(n)))];
+  return { count: recent.length, projects: names };
 }
 
 // ───────────────────────── weekly reset ─────────────────────────

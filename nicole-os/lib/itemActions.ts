@@ -1,6 +1,5 @@
-import "server-only";
 import { nextOccurrence } from "@/lib/recurrence";
-import { NotFoundError, type Store } from "@/lib/store";
+import { NotFoundError, type Store } from "@/lib/store/types";
 import { isOpen, type Item, type ItemPatch } from "@/lib/types";
 
 /** When a recurring item is completed, create its next occurrence (once). */

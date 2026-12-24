@@ -94,7 +94,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <ul className="divide-y divide-line">
           {connections.map((c) => <ConnectionCard key={c.provider} c={c} />)}
           <NotificationsCard vapidKey={pushConfigured() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null} />
-          <Row name="Claude Project Sync" state="planned" label="Phase 4" detail="Paste a “Nicole OS Sync” from a Claude project to import tasks, deadlines, risks and waiting-fors." />
+          <Row name="Claude Project Sync" state="live" label="Ready" detail="Paste a “Nicole OS Sync” from a Claude project to import tasks, deadlines, risks and waiting-fors. Works offline from Claude — no connection to work systems. Open it from Ask → Claude Project Sync." />
           <Row name="SMS / iMessage" state="off" label="Not possible" detail="iPhone apps and web apps can't read your messages. Nicole OS doesn't depend on it and won't pretend to." />
         </ul>
       </Section>

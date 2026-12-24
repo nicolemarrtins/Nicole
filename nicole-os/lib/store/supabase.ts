@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { OPEN_STATUSES, type Area, type Capture, type Item, type Memory, type Project } from "@/lib/types";
+import { OPEN_STATUSES, type Area, type Capture, type Item, type Memory, type Project, type SyncImport } from "@/lib/types";
 import { NotFoundError, type ItemFilter, type Store } from "./types";
 import { supabaseAdmin, supabaseAdminConfigured } from "@/lib/supabaseAdmin";
 import type {
@@ -261,6 +261,27 @@ export class SupabaseStore implements Store {
     if (!r.error) return true;
     if (r.error.code === "23505") return false; // unique (user_id, dedupe_key): already sent
     throw new Error(`Notification: ${r.error.message}`);
+  }
+
+  // ───────────────────────── Phase 4: Claude Sync imports ─────────────────────────
+
+  async listImports(f: { limit?: number; fingerprint?: string } = {}) {
+    let q = this.sb.from("imports").select("*").eq("user_id", this.userId);
+    if (f.fingerprint) q = q.eq("fingerprint", f.fingerprint);
+    q = q.order("created_at", { ascending: false });
+    if (f.limit) q = q.limit(f.limit);
+    return this.q(await q, "Imports") as SyncImport[];
+  }
+  async getImport(id: string) {
+    const r = await this.sb.from("imports").select("*").eq("user_id", this.userId).eq("id", id).maybeSingle();
+    if (r.error) throw new Error(r.error.message);
+    return r.data as SyncImport | null;
+  }
+  async createImport(i: { raw_text: string; fingerprint: string; preview: unknown; project_id?: string | null }) {
+    return this.check(await this.sb.from("imports").insert({ ...i, user_id: this.userId, status: "preview" }).select().single(), "Import") as SyncImport;
+  }
+  async updateImport(id: string, patch: Partial<Omit<SyncImport, "id" | "created_at" | "raw_text">>) {
+    return this.check(await this.sb.from("imports").update(patch).eq("user_id", this.userId).eq("id", id).select().single(), "Import") as SyncImport;
   }
 }
 

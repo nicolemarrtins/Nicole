@@ -17,7 +17,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const project = await store.getProject(id);
   if (!project) notFound();
   const area = ctx.areas.find((a) => a.id === project.area_id);
-  const [items, memories] = await Promise.all([store.listItems({ projectId: id }), store.listMemories({ projectId: id })]);
+  const [items, memories, imports] = await Promise.all([
+    store.listItems({ projectId: id }), store.listMemories({ projectId: id }), store.listImports({ limit: 50 }),
+  ]);
+  const lastSync = imports.find((i) => i.status === "applied" && i.project_id === id) ??
+    (items.some((i) => i.source_type === "claude_sync") ? imports.find((i) => i.status === "applied") : undefined);
   const open = items.filter(isOpen).sort(byUrgency);
   const actions = open.filter((i) => !isWaiting(i) && !["milestone", "risk", "decision"].includes(i.kind));
   const waiting = open.filter(isWaiting);
@@ -38,6 +42,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <span>{open.length} open · {done.length} done</span>
         </div>
         {project.description && <p className="mt-3 text-cocoa">{project.description}</p>}
+        <p className="mt-3 text-[0.82rem] text-cocoa">
+          {lastSync?.applied_at ? `Last Claude Sync ${relativeLabel(lastSync.applied_at.slice(0, 10), today)} · ` : ""}
+          <Link href="/sync" className="font-semibold text-choc underline decoration-line underline-offset-4">Import a Claude Sync</Link>
+        </p>
       </PageTitle>
 
       <Section title="Next actions" count={actions.length}>

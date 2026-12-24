@@ -118,6 +118,19 @@ export interface Capture {
   processed_at: string | null;
 }
 
+/** A pasted Claude Project Sync, kept verbatim. preview holds the plan shown to Nicole. */
+export interface SyncImport {
+  id: string;
+  project_id: string | null;
+  raw_text: string;
+  fingerprint: string | null;
+  preview: unknown;
+  status: "preview" | "applied" | "discarded";
+  result: { created: number; updated: number; completed: number; memories: number; projects: number } | null;
+  created_at: string;
+  applied_at: string | null;
+}
+
 export type NewItem = Partial<Omit<Item, "id" | "created_at" | "updated_at">> & { title: string };
 export type ItemPatch = Partial<Omit<Item, "id" | "created_at" | "updated_at">>;
 export type NewMemory = Partial<Omit<Memory, "id" | "created_at">> & { content: string };

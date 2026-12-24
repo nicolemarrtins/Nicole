@@ -1,5 +1,6 @@
 "use client";
 
+import { looksLikeSync } from "@/lib/sync/detect";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Proposal } from "@/lib/ai/schema";
@@ -78,6 +79,14 @@ function CaptureInner({ children }: { children: React.ReactNode }) {
   async function submit() {
     const t = text.trim();
     if (!t) return;
+    // A pasted Claude Project Sync gets the import preview instead of free-text extraction.
+    if (looksLikeSync(t)) {
+      sessionStorage.setItem("nos-sync-draft", t);
+      setText("");
+      close();
+      router.push("/sync?from=capture");
+      return;
+    }
     const source = usedVoice ? "voice" : "manual";
     const client_id = newClientId();
     setPhase({ name: "thinking" });

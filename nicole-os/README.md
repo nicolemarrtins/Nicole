@@ -8,7 +8,7 @@ files it in the right area of life, checks it isn't a duplicate, and shows it at
 
 Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## What works now (Phases 1–3)
+## What works now (Phases 1–4)
 
 | | |
 |---|---|
@@ -31,6 +31,7 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | **Bank (Open Banking)** | Through TrueLayer, a regulated provider: you sign in on your bank's pages, Nicole OS only reads accounts and transactions. It suggests "looks paid" when a debit matches a payment you track, and spots repeating charges you aren't tracking. You confirm every suggestion. |
 | **Notifications** | Web Push on the Home Screen app (iOS 16.4+): one morning summary if there's something worth saying, a nudge only for urgent items, an evening check-in reminder. Nothing 22:00–08:00, never the same thing twice. |
 | **Try it without accounts** | Each connection has *Try with sample data*, clearly labelled **MOCK · sample data** and **Sample** everywhere it shows, removable in one tap. |
+| **Claude Project Sync** | For work, without touching your employer's systems. Copy the *Sync prompt* (Ask → Claude Project Sync), paste it at the end of a Claude project conversation, paste Claude's answer into Nicole OS (the Sync page or quick capture). You get an **import preview** — "2 tasks · 1 deadline · 1 milestone · 1 waiting-for item…" — with **Add all**, **Review individually** and **Discard**. Duplicates are recognised (same project, or anywhere by title and date), a moved date becomes an update, "DONE" lines mark the matching task done, and items from an earlier sync that weren't mentioned are listed but left open unless you tick them. A month alone ("February") is never turned into a day. Lines it can't place are listed, never dropped. Every pasted sync is kept verbatim in Sync history; every imported item records *Source: Claude Sync*, the original line and the import. |
 | **Areas & projects** | Home, Money, Admin, Work, Pets, Personal, Self, Projects. Each has open items, projects and memories. Projects show actions, waiting-fors, milestones, risks and decisions. |
 | **PWA** | Installable on iPhone (Share → Add to Home Screen), runs full screen, respects safe areas, has an offline page. |
 | **Auth & security** | Supabase magic link (no passwords). Row-level security on every table. API keys are server-only. |
@@ -48,7 +49,8 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 * **Scheduled sync and reminders** run from `/api/cron/sync`. On Vercel's free plan cron runs once a day
   (08:15 UTC, set in `vercel.json`); hourly reminders need a paid plan or another scheduler calling the
   same URL with the `CRON_SECRET`. "Sync now" in Settings works any time.
-* **Claude Project Sync:** Phase 4.
+* **Claude Project Sync is deliberately copy-and-paste.** There's no connection to Claude or to work systems;
+  the parser is deterministic and needs no API key. Text that isn't a sync is refused with a pointer to quick capture.
 * **SMS / iMessage:** not possible for iPhone or web apps. Nicole OS doesn't rely on it.
 
 ## Run it locally
@@ -69,7 +71,7 @@ To use Claude locally, put `ANTHROPIC_API_KEY=...` in `nicole-os/.env.local`.
 1. Create a project at [supabase.com](https://supabase.com) (choose an EU region if you're in Europe).
 2. In the project, open **SQL Editor**, paste the contents of `supabase/migrations/0001_init.sql`, and run it.
    This creates the tables, row-level security, and the eight areas for each new user.
-   Then run `supabase/migrations/0002_money_recurrence.sql` and `0003_integrations.sql` the same way, in order.
+   Then run `supabase/migrations/0002_money_recurrence.sql`, `0003_integrations.sql` and `0004_claude_sync.sql` the same way, in order.
 3. In **Authentication → URL Configuration**, set **Site URL** to your app's address
    (e.g. `https://nicole-os.vercel.app`) and add `https://<your-address>/auth/callback` to **Redirect URLs**.
 4. In **Authentication → Providers → Email**, keep email enabled. Optional: turn off new sign-ups once
@@ -141,6 +143,6 @@ lib/integrations/  Google OAuth + Gmail/Calendar, Open Banking adapter, email pi
 lib/store/      Store interface + Supabase and local (dev) implementations
 lib/dedupe.ts   duplicate detection
 lib/views.ts    dashboard grouping
-supabase/       SQL migrations (run 0001, 0002, 0003 in order)
+supabase/       SQL migrations (run 0001 → 0004 in order)
 tests/          unit tests
 ```
