@@ -60,7 +60,7 @@ export function ItemList({
   }
 
   if (!items.length) {
-    return empty ? <p className="py-3 text-[0.95rem] text-cocoa/80 italic font-serif">{empty}</p> : null;
+    return empty ? <p className="py-3 text-[0.95rem] text-cocoa italic font-serif">{empty}</p> : null;
   }
 
   return (
@@ -70,14 +70,18 @@ export function ItemList({
           const isDone = done.has(it.id) || it.status === "completed";
           return (
             <li key={it.id} className={`flex items-start gap-3 ${dense ? "py-2.5" : "py-3.5"} transition-opacity ${done.has(it.id) ? "opacity-40" : ""}`}>
+              {/* 44px tap target around a 26px circle. */}
               <button
                 onClick={() => !isDone && complete(it)}
-                aria-label={isDone ? "Completed" : `Mark “${it.title}” done`}
-                className={`mt-0.5 flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors ${
-                  isDone ? "border-sage bg-sage text-white" : it.priority === "high" || it.priority === "critical" ? "border-rose" : "border-beige hover:border-cocoa"
-                }`}
+                aria-label={isDone ? `“${it.title}” completed` : `Mark “${it.title}” done`}
+                aria-pressed={isDone}
+                className="group -mx-[9px] -mb-[9px] -mt-[7px] flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
               >
-                {isDone && <CheckIcon className="h-3.5 w-3.5" />}
+                <span className={`flex h-[26px] w-[26px] items-center justify-center rounded-full border-[1.5px] transition-colors ${
+                  isDone ? "animate-pop border-sage-deep bg-sage-deep text-white" : it.priority === "high" || it.priority === "critical" ? "border-rose" : "border-beige group-hover:border-cocoa"
+                }`}>
+                  {isDone && <CheckIcon className="h-3.5 w-3.5" />}
+                </span>
               </button>
               <button className="min-w-0 flex-1 text-left" onClick={() => setEditing(it)}>
                 <span className={`block text-[1rem] leading-snug ${isDone ? "text-cocoa line-through" : "text-choc"}`}>{it.title}</span>

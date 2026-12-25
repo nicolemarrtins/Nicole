@@ -8,6 +8,7 @@ import { enqueue, newClientId } from "@/lib/offlineQueue";
 import { CloseIcon, MicIcon, PlusIcon } from "./Icons";
 import { ProposalReview, applyTitleAnswer, toDrafts, type DraftItem } from "./ProposalReview";
 import { ToastProvider, useToast } from "./Toast";
+import { useDialog } from "./useDialog";
 import { useMeta } from "./useMeta";
 
 type Phase =
@@ -66,6 +67,8 @@ function CaptureInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   const close = () => setPhase({ name: "closed" });
+  // Escape closes; a capture being reviewed stays safe in the Inbox. Not while Claude is thinking.
+  const dialogRef = useDialog<HTMLDivElement>(phase.name !== "closed", () => { if (phase.name !== "thinking") close(); });
 
   useEffect(() => {
     if (phase.name === "compose") setTimeout(() => inputRef.current?.focus(), 80);
@@ -192,15 +195,16 @@ function CaptureInner({ children }: { children: React.ReactNode }) {
         <button
           onClick={() => open()}
           aria-label="Quick capture"
-          className="fixed right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-choc text-ivory shadow-[0_8px_24px_-6px_rgba(63,43,34,0.45)] transition-transform active:scale-95"
-          style={{ bottom: "calc(var(--nav-h) + var(--safe-bottom) + 16px)" }}
+          className="fixed z-40 flex h-14 w-14 items-center justify-center rounded-full bg-choc text-ivory shadow-[0_8px_24px_-6px_rgba(63,43,34,0.45)] transition-transform active:scale-95"
+          // Beside the content column on wide screens, not at the far edge of the window.
+          style={{ bottom: "calc(var(--nav-h) + var(--safe-bottom) + 16px)", right: "max(1.25rem, calc((100vw - 42rem) / 2 + 1.25rem))" }}
         >
           <PlusIcon className="h-6 w-6" />
         </button>
       )}
 
       {phase.name !== "closed" && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Capture">
+        <div ref={dialogRef} className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Capture">
           <div className="animate-fade absolute inset-0 bg-choc/30 backdrop-blur-[2px]" onClick={phase.name === "compose" ? close : undefined} />
           <div
             className="animate-sheet relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-[22px] bg-ivory shadow-2xl"
@@ -365,10 +369,10 @@ function ComposeBox({
             {listening ? "Listening… tap to stop" : "Speak"}
           </button>
         ) : (
-          <span className="text-xs text-cocoa/70">Tip: use the keyboard&apos;s microphone to dictate.</span>
+          <span className="text-xs text-cocoa">Tip: use the keyboard&apos;s microphone to dictate.</span>
         )}
         {voiceError && <span className="text-xs text-rose-deep">{voiceError}</span>}
-        <span className="ml-auto text-xs text-cocoa/60">Write it however it comes. I&apos;ll sort it.</span>
+        <span className="ml-auto text-xs text-cocoa">Write it however it comes. I&apos;ll sort it.</span>
       </div>
     </div>
   );

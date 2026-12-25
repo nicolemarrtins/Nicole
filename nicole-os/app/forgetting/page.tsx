@@ -22,7 +22,7 @@ export default async function Forgetting() {
         </p>
       </PageTitle>
       <FindingList findings={findings} items={snap.items} ctx={ctx} />
-      <p className="mt-10 text-xs leading-relaxed text-cocoa/80">
+      <p className="mt-10 text-xs leading-relaxed text-cocoa">
         Checked: overdue items, payments, renewals, deadlines, promises, waiting-fors, unconfirmed captures, projects
         and dated memories in Nicole OS. Email and calendar aren&apos;t connected yet, so they weren&apos;t checked.
       </p>

@@ -28,7 +28,7 @@ export function QuickAdd({ areaId, projectId }: { areaId: string | null; project
   }
   return (
     <form onSubmit={add} className="flex items-center gap-3 border-t hairline py-2.5">
-      <PlusIcon className="h-5 w-5 shrink-0 text-cocoa/60" />
+      <PlusIcon className="h-5 w-5 shrink-0 text-cocoa" />
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -62,7 +62,7 @@ export function NewProject({ areaId }: { areaId: string }) {
   }
   return (
     <form onSubmit={add} className="flex items-center gap-3 border-t hairline py-2.5">
-      <PlusIcon className="h-5 w-5 shrink-0 text-cocoa/60" />
+      <PlusIcon className="h-5 w-5 shrink-0 text-cocoa" />
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}

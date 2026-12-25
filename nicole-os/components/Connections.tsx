@@ -25,6 +25,17 @@ function ago(iso: string | null): string {
   return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString("en-IE", { day: "numeric", month: "short" });
 }
 
+/** "4 min ago", computed after hydration so server and browser never disagree about the minute. */
+function Ago({ iso }: { iso: string | null }) {
+  const [label, setLabel] = useState<string | null>(null);
+  useEffect(() => {
+    setLabel(ago(iso));
+    const t = setInterval(() => setLabel(ago(iso)), 60_000);
+    return () => clearInterval(t);
+  }, [iso]);
+  return <time dateTime={iso ?? undefined}>{label ?? (iso ? new Date(iso).toISOString().slice(0, 10) : "never")}</time>;
+}
+
 export function ConnectionCard({ c }: { c: ConnectionView }) {
   const router = useRouter();
   const toast = useToast();
@@ -47,7 +58,7 @@ export function ConnectionCard({ c }: { c: ConnectionView }) {
 
   const chip = !connected
     ? c.missing.length ? ["Not configured", "bg-cream text-cocoa"] : ["Not connected", "bg-cream text-cocoa"]
-    : mock ? ["MOCK · sample data", "bg-gold-wash text-gold"]
+    : mock ? ["MOCK · sample data", "bg-gold-wash text-gold-deep"]
     : i.status === "needs_attention" ? ["Needs attention", "bg-rose-wash text-rose-deep"]
     : ["Connected", "bg-sage-wash text-sage-deep"];
 
@@ -62,18 +73,18 @@ export function ConnectionCard({ c }: { c: ConnectionView }) {
       {connected && (
         <p className="mt-1.5 text-[0.82rem] text-cocoa">
           {mock ? "Sample data, not your account. " : i.account_label ? `${i.account_label} · ` : ""}
-          Last synced {ago(i.last_synced_at)}
+          Last synced <Ago iso={i.last_synced_at} />
         </p>
       )}
       {connected && i.last_error && (
         <p className="mt-1.5 rounded-xl bg-rose-wash px-3 py-2 text-[0.82rem] leading-relaxed text-rose-deep">{i.last_error}</p>
       )}
       {!connected && c.missing.length > 0 && (
-        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-cocoa/90">
+        <p className="mt-1.5 text-[0.8rem] leading-relaxed text-cocoa">
           To connect a real account, the server needs: <code className="text-choc">{c.missing.join(", ")}</code>. See the README.
         </p>
       )}
-      <p className="mt-1.5 text-[0.78rem] leading-relaxed text-cocoa/80">{c.privacy}</p>
+      <p className="mt-1.5 text-[0.78rem] leading-relaxed text-cocoa">{c.privacy}</p>
 
       <div className="mt-2.5 flex flex-wrap gap-2">
         {connected ? (

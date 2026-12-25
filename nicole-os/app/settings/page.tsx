@@ -8,13 +8,14 @@ import { ConnectFlash, ConnectionCard, NotificationsCard, type ConnectionView } 
 import { mocksAllowed } from "@/lib/integrations/mock";
 import { missingSetup } from "@/lib/integrations/sync";
 import { pushConfigured } from "@/lib/push";
+import { InstallHint } from "@/components/AppStatus";
 
 export const dynamic = "force-dynamic";
 
 type State = "live" | "dev" | "off" | "planned";
 const STYLE: Record<State, string> = {
   live: "bg-sage-wash text-sage-deep",
-  dev: "bg-gold-wash text-gold",
+  dev: "bg-gold-wash text-gold-deep",
   off: "bg-rose-wash text-rose-deep",
   planned: "bg-cream text-cocoa",
 };
@@ -84,6 +85,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 : "No ANTHROPIC_API_KEY set. Captures are structured by built-in rules: good with dates, areas and common phrasing, weaker with nuance."
             }
           />
+          <li className="py-3.5">
+            <span className="text-choc">Home Screen app</span>
+            <div className="mt-1"><InstallHint always /></div>
+          </li>
           <Row name="Timezone" state="live" label={tz} detail="Taken from the device you're using. Decides what “today” and “overdue” mean." />
         </ul>
       </Section>

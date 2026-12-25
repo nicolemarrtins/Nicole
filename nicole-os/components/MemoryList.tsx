@@ -25,7 +25,7 @@ export function MemoryList({ memories, today }: { memories: Memory[]; today: str
             <span className="block font-serif text-[1.05rem] leading-snug text-choc">{m.content}</span>
             {m.relevant_on && <span className="text-[0.8rem] text-cocoa">{relativeLabel(m.relevant_on, today)}</span>}
           </span>
-          <button onClick={() => forget(m)} aria-label="Forget" className="rounded-full p-1.5 text-cocoa/50 hover:bg-cream hover:text-cocoa">
+          <button onClick={() => forget(m)} aria-label="Forget" className="rounded-full p-1.5 text-cocoa hover:bg-cream hover:text-cocoa">
             <CloseIcon className="h-4 w-4" />
           </button>
         </li>

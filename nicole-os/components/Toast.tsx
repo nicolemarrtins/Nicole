@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <span>{msg.text}</span>
             {msg.action && (
               <button
-                className="font-semibold text-gold"
+                className="font-semibold text-gold-deep"
                 onClick={() => {
                   msg.action!.run();
                   setMsg(null);

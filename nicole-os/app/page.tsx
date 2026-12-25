@@ -4,7 +4,8 @@ import { loadPage } from "@/lib/page";
 import { buildDashboard, greeting } from "@/lib/views";
 import { ItemList } from "@/components/ItemList";
 import { DevBadge, Section } from "@/components/Section";
-import { AskCard, CaptureLine, RitualCard } from "@/components/HomeActions";
+import { AskCard, CaptureLine, RitualCard, StartHere } from "@/components/HomeActions";
+import { InstallHint } from "@/components/AppStatus";
 import { ChevronIcon, GearIcon } from "@/components/Icons";
 import { EventList } from "@/components/EventList";
 import { addDays } from "@/lib/dates";
@@ -14,11 +15,13 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const { store, today, hour, tz, ctx } = await loadPage();
-  const [items, pendingCaptures, events] = await Promise.all([
+  const [items, pendingCaptures, events, memories] = await Promise.all([
     store.listItems({}),
     store.listCaptures({ status: ["pending", "proposed", "failed"], limit: 20 }),
     store.listEvents({ from: `${addDays(today, -1)}T00:00:00.000Z`, to: `${addDays(today, 2)}T00:00:00.000Z` }),
+    store.listMemories({ limit: 1 }),
   ]);
+  const firstRun = items.length === 0 && memories.length === 0 && pendingCaptures.length === 0;
   const todaysEvents = eventsOn(events, today, tz);
   const fromEmail = pendingCaptures.filter((c) => c.source_type === "gmail").length;
   const fromYou = pendingCaptures.length - fromEmail;
@@ -73,7 +76,8 @@ export default async function Home() {
       </p>
 
       <CaptureLine />
-      <RitualCard hour={hour} weekday={weekdayIndex(today)} />
+      {firstRun ? <StartHere /> : <RitualCard hour={hour} weekday={weekdayIndex(today)} />}
+      <InstallHint />
 
       {(attention.length > 0 || pendingCaptures.length > 0) && (
         <Section title="Needs attention" count={attention.length} tone="rose">
@@ -132,7 +136,7 @@ export default async function Home() {
             {openByArea.map(({ a, n }) => (
               <li key={a.id}>
                 <Link href={`/areas/${a.slug}`} className="chip border hairline bg-white/60 px-3 py-1.5 text-[0.8rem] text-choc">
-                  {a.emoji} {a.name} <span className="text-cocoa/70">{n}</span>
+                  {a.emoji} {a.name} <span className="text-cocoa">{n}</span>
                 </Link>
               </li>
             ))}

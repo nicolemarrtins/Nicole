@@ -17,7 +17,7 @@ function Line({ emoji, label, value, muted }: { emoji: string; label: string; va
     <li className="flex items-baseline gap-3 py-2.5">
       <span className="w-6 text-center">{emoji}</span>
       <span className="label w-28 shrink-0">{label}</span>
-      <span className={`flex-1 ${muted ? "text-cocoa/70" : "text-choc"}`}>{value}</span>
+      <span className={`flex-1 ${muted ? "text-cocoa" : "text-choc"}`}>{value}</span>
     </li>
   );
 }

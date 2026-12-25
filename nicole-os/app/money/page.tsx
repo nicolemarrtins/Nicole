@@ -107,7 +107,7 @@ export default async function Money() {
               <li key={t.id} className="flex items-baseline justify-between gap-3 py-2.5 text-[0.92rem]">
                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
                   <span className="truncate text-choc">{t.merchant ?? "No description"}</span>
-                  {t.is_mock && <span className="chip shrink-0 bg-gold-wash text-gold">Sample</span>}
+                  {t.is_mock && <span className="chip shrink-0 bg-gold-wash text-gold-deep">Sample</span>}
                 </span>
                 <span className="shrink-0 text-xs text-cocoa">{relativeLabel(t.booked_on, today)}</span>
                 <span className={`w-20 shrink-0 text-right tabular-nums ${t.amount < 0 ? "text-choc" : "text-sage-deep"}`}>

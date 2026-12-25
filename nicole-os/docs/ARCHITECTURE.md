@@ -253,6 +253,15 @@ Connection states shown in Settings: *Not configured* (names the missing server 
 
 ---
 
+### Accessibility and resilience (Phase 5)
+
+* **Palette:** accent colours used for text have darker "deep" variants (`rose-deep`, `sage-deep`, `lavender-deep`, `gold-deep`), at least 4.5:1 on every background in the palette; the lighter tones are kept for decoration. No faded text colours.
+* **Keyboard and screen readers:** a global `:focus-visible` ring, a skip link to `#content`, and `useDialog` for every sheet (Escape closes, Tab stays inside, focus goes back to what opened it — even the + button, which is hidden while the sheet is open). Toasts and the offline banner are `aria-live`.
+* **Checked with** axe-core in Playwright on every route (empty and with data) and inside the capture, review, edit and sync-review sheets: 0 violations.
+* **States:** `app/loading.tsx` (skeleton), `app/error.tsx` (retry, data is safe), `app/global-error.tsx`, `app/not-found.tsx`, a first-run card, and an offline banner showing how many captures are queued on the device.
+* **Install:** `InstallHint`: two steps on iPhone Safari (no install API there), a button where `beforeinstallprompt` exists, hidden once running standalone.
+* **Motion:** short rise/fade/sheet/pop animations, all switched off (with transitions) under `prefers-reduced-motion`.
+
 ## 6. Component structure
 
 ```
@@ -303,4 +312,4 @@ supabase/migrations/    SQL schema + RLS
 | 2 Personal intelligence | Amounts + Money Radar, recurrence (completing spawns the next one, Undo removes it), waiting-for follow-ups, what-am-I-forgetting, daily briefing, evening check-in, weekly reset, assistant with sources | **Built** |
 | 3 Integrations | Gmail, Google Calendar, notifications (Web Push on iOS 16.4+ installed PWAs), Open Banking adapter (TrueLayer), scheduled sync, sample data | **Built** (TrueLayer untested against the live service) |
 | 4 Claude Sync | Import format + reusable prompt, deterministic parser, import preview (add all / review / discard), dedupe and updates, done/stale handling, source tracking, briefing + forgetting integration | **Built** |
-| 5 Polish | Motion, empty/loading states, accessibility pass, performance | Next |
+| 5 Polish | Loading skeletons, error screens, first-run guide, install guide, offline banner, completion animation, accessible palette (WCAG AA), focus management, 44 px targets, reduced motion, wide-screen layout | **Built** |

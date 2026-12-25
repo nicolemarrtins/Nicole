@@ -6,18 +6,19 @@
   --color-beige: #e8dccb;
   --color-line: #e6dccd;
   --color-rose: #c4908b;
-  --color-rose-deep: #a6716c;
+  --color-rose-deep: #8f5853;
   --color-rose-wash: #f4e6e2;
   --color-sage: #8fa58a;
-  --color-sage-deep: #6d8468;
+  --color-sage-deep: #52694e;
   --color-sage-wash: #e7ede3;
   --color-lavender: #a99fc0;
   --color-lavender-wash: #ece8f2;
-  --color-lavender-deep: #6f6489;
+  --color-lavender-deep: #625880;
   --color-cocoa: #7a6253;
   --color-choc: #3f2b22;
   --color-gold: #b39255;
   --color-gold-wash: #f3ead8;
+  --color-gold-deep: #7d6129; /* gold for text: 4.8:1 or better on every background */
 
   --font-serif: var(--font-fraunces), "Iowan Old Style", Georgia, serif;
   --font-sans: var(--font-dm-sans), -apple-system, "SF Pro Text", system-ui, sans-serif;
@@ -148,9 +149,16 @@ select.field {
 .animate-sheet { animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .animate-fade { animation: fade-in 0.2s ease-out; }
 .animate-rise { animation: rise 0.35s ease-out both; }
+@keyframes pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop 0.28s cubic-bezier(0.3, 1.4, 0.5, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-sheet, .animate-fade, .animate-rise { animation: none; }
+  .animate-sheet, .animate-fade, .animate-rise, .animate-pop, .shimmer { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 /* Thinking shimmer while the AI structures a capture */
@@ -162,4 +170,30 @@ select.field {
 @keyframes shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
+}
+
+/* Keyboard focus: always visible, never on mouse/touch taps. */
+:focus-visible {
+  outline: 2px solid var(--color-choc);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.field:focus-visible { outline: none; }
+
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: -100px;
+  z-index: 60;
+  background: var(--color-choc);
+  color: var(--color-ivory);
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.skip-link:focus { top: max(var(--safe-top), 0.75rem); }
+
+/* Larger text settings: let rows wrap instead of clipping. */
+@media (max-width: 360px) {
+  .label { letter-spacing: 0.1em; }
 }

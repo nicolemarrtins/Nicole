@@ -42,7 +42,7 @@ export default async function AI({ searchParams }: { searchParams: Promise<{ q?:
         {memories.length ? (
           <MemoryList memories={memories} today={today} />
         ) : (
-          <p className="py-3 font-serif italic text-cocoa/80">
+          <p className="py-3 font-serif italic text-cocoa">
             Facts you capture (“my mortgage fixed rate ends in May 2027”) live here, separate from tasks.
           </p>
         )}

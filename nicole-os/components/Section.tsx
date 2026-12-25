@@ -15,7 +15,7 @@ export function Section({
       <div className="flex items-baseline gap-2 border-b hairline pb-2">
         <span className={`h-1.5 w-1.5 translate-y-[-2px] rounded-full ${dot}`} />
         <h2 className="label">{title}</h2>
-        {count !== undefined && count > 0 && <span className="text-xs text-cocoa/70">{count}</span>}
+        {count !== undefined && count > 0 && <span className="text-xs text-cocoa">{count}</span>}
         {href && (
           <Link href={href} className="ml-auto text-xs font-semibold text-cocoa hover:text-choc">
             See all
@@ -40,7 +40,7 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow?: string; titl
 export function DevBadge({ mode }: { mode: "supabase" | "local" }) {
   if (mode !== "local") return null;
   return (
-    <Link href="/settings" className="chip bg-gold-wash text-gold" title="Data is stored in a local file. See Settings.">
+    <Link href="/settings" className="chip bg-gold-wash text-gold-deep" title="Data is stored in a local file. See Settings.">
       DEV MODE
     </Link>
   );

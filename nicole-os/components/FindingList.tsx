@@ -36,7 +36,7 @@ export function FindingList({ findings, items, ctx, grouped = true }: {
     );
     return (
       <li key={n} className="flex items-start gap-3 py-3.5">
-        <span className="mt-0.5 w-5 shrink-0 font-serif text-lg leading-none text-cocoa/60">{n}</span>
+        <span className="mt-0.5 w-5 shrink-0 font-serif text-lg leading-none text-cocoa">{n}</span>
         <div className="min-w-0 flex-1">
           {item ? (
             <button className="w-full text-left" onClick={() => setEditing(item)}>{body}</button>
@@ -68,7 +68,7 @@ export function FindingList({ findings, items, ctx, grouped = true }: {
             <div className="flex items-baseline gap-2 border-b hairline pb-2">
               <span className={`h-1.5 w-1.5 translate-y-[-2px] rounded-full ${LABEL[c].dot}`} />
               <h2 className="label">{LABEL[c].title}</h2>
-              <span className="text-xs text-cocoa/70">{LABEL[c].note}</span>
+              <span className="text-xs text-cocoa">{LABEL[c].note}</span>
             </div>
             <ul className="divide-y divide-line">{list.map((f) => row(f, ++n))}</ul>
           </section>

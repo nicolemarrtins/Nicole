@@ -29,7 +29,7 @@ export default async function Areas() {
                     {late ? <span className="text-rose-deep"> · {late} overdue</span> : null}
                   </span>
                 </span>
-                <ChevronIcon className="h-4 w-4 text-cocoa/60" />
+                <ChevronIcon className="h-4 w-4 text-cocoa" />
               </Link>
             </li>
           );

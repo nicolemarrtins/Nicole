@@ -33,7 +33,7 @@ export function BottomNav() {
                 href={href}
                 aria-current={on ? "page" : undefined}
                 className={`flex h-full flex-col items-center justify-center gap-0.5 text-[0.68rem] font-semibold tracking-wide transition-colors ${
-                  on ? "text-choc" : "text-cocoa/70"
+                  on ? "text-choc" : "text-cocoa"
                 }`}
               >
                 <Icon className={`h-6 w-6 ${on ? "stroke-[1.8]" : ""}`} />

@@ -9,6 +9,7 @@ import { ITEM_KINDS, ITEM_STATUSES, KIND_LABEL, PRIORITIES, RECURRENCES, RECURRE
 import { CloseIcon } from "./Icons";
 import type { ListContext } from "./ItemList";
 import { useToast } from "./Toast";
+import { useDialog } from "./useDialog";
 
 const SOURCE_LABEL: Record<string, string> = {
   manual: "Quick capture", voice: "Voice capture", gmail: "Gmail", calendar: "Calendar", bank: "Bank",
@@ -17,6 +18,7 @@ const SOURCE_LABEL: Record<string, string> = {
 
 /** Edit any item. Every field is optional except the title. */
 export function ItemSheet({ item, ctx, onClose }: { item: Item; ctx: ListContext; onClose: () => void }) {
+  const dialogRef = useDialog<HTMLDivElement>(true, onClose);
   const [f, setF] = useState(item);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
@@ -76,7 +78,7 @@ export function ItemSheet({ item, ctx, onClose }: { item: Item; ctx: ListContext
 
   // Portal to <body>: an animated ancestor's transform would otherwise trap a fixed-position sheet.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label="Edit item">
+    <div ref={dialogRef} className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={`Edit ${KIND_LABEL[f.kind].toLowerCase()}`}>
       <div className="animate-fade absolute inset-0 bg-choc/30" onClick={onClose} />
       <div className="animate-sheet relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-[22px] bg-ivory" style={{ paddingBottom: "max(var(--safe-bottom), 12px)" }}>
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-beige" />

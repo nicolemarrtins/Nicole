@@ -21,9 +21,9 @@ export default async function SyncPage() {
       </PageTitle>
 
       <ol className="mt-6 space-y-2 text-[0.92rem] leading-relaxed text-choc">
-        <li><span className="font-serif text-gold">1.</span> In your Claude project, paste the Sync prompt at the end of a conversation.</li>
-        <li><span className="font-serif text-gold">2.</span> Copy Claude&apos;s answer and paste it below (or into quick capture).</li>
-        <li><span className="font-serif text-gold">3.</span> Check the preview. Duplicates are recognised; nothing is added until you confirm.</li>
+        <li><span className="font-serif text-gold-deep">1.</span> In your Claude project, paste the Sync prompt at the end of a conversation.</li>
+        <li><span className="font-serif text-gold-deep">2.</span> Copy Claude&apos;s answer and paste it below (or into quick capture).</li>
+        <li><span className="font-serif text-gold-deep">3.</span> Check the preview. Duplicates are recognised; nothing is added until you confirm.</li>
       </ol>
 
       <div className="mt-5"><CopyPrompt prompt={SYNC_PROMPT} /></div>

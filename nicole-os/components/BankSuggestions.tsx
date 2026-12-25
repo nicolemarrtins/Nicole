@@ -30,7 +30,7 @@ export function BankSuggestions({ paid, recurring }: { paid: PaidView[]; recurri
         <li key={p.txId} className="py-3.5">
           <p className="text-[0.72rem] font-semibold uppercase tracking-wide text-sage-deep">Looks paid · possible</p>
           <p className="mt-1 text-[1.02rem] text-choc">{p.title} <span className="text-cocoa">{formatMoney(p.amount, p.currency)}</span></p>
-          <p className="mt-0.5 text-[0.82rem] text-cocoa">{p.reason}{p.sample && <span className="chip ml-1.5 bg-gold-wash text-gold">Sample</span>}</p>
+          <p className="mt-0.5 text-[0.82rem] text-cocoa">{p.reason}{p.sample && <span className="chip ml-1.5 bg-gold-wash text-gold-deep">Sample</span>}</p>
           <div className="mt-2 flex gap-2">
             <button className="btn btn-quiet min-h-9 px-4 text-sm" disabled={busy !== null}
               onClick={() => send(p.txId, { action: "paid", item_id: p.itemId, tx_id: p.txId }, "Marked as paid")}>Yes, mark paid</button>
@@ -45,7 +45,7 @@ export function BankSuggestions({ paid, recurring }: { paid: PaidView[]; recurri
           <p className="mt-1 text-[1.02rem] text-choc">{r.name} <span className="text-cocoa">{formatMoney(r.amount, r.currency)} {RECURRENCE_LABEL[r.recurrence].toLowerCase()}</span></p>
           <p className="mt-0.5 text-[0.82rem] text-cocoa">
             {r.count} similar payments to “{r.merchant}” and nothing tracks it. Next one likely {r.nextLabel}.
-            {r.sample && <span className="chip ml-1.5 bg-gold-wash text-gold">Sample</span>}
+            {r.sample && <span className="chip ml-1.5 bg-gold-wash text-gold-deep">Sample</span>}
           </p>
           <div className="mt-2 flex gap-2">
             <button className="btn btn-quiet min-h-9 px-4 text-sm" disabled={busy !== null}

@@ -52,7 +52,7 @@ export default async function AreaPage({ params }: { params: Promise<{ slug: str
                     <span className="block text-choc">{p.name}</span>
                     <span className="text-[0.8rem] text-cocoa">{n} open{p.status !== "active" ? ` · ${p.status}` : ""}</span>
                   </span>
-                  <ChevronIcon className="h-4 w-4 text-cocoa/60" />
+                  <ChevronIcon className="h-4 w-4 text-cocoa" />
                 </Link>
               </li>
             );

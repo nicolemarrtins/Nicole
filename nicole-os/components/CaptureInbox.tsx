@@ -39,14 +39,14 @@ export function CaptureInbox({ captures }: { captures: Capture[] }) {
   }
 
   if (!captures.length && !queued.length)
-    return <p className="py-3 font-serif italic text-cocoa/80">All caught up. Nothing waiting for review.</p>;
+    return <p className="py-3 font-serif italic text-cocoa">All caught up. Nothing waiting for review.</p>;
 
   return (
     <ul className="divide-y divide-line">
       {queued.map((q) => (
         <li key={q.client_id} className="py-3">
           <p className="font-serif text-[1.05rem] text-choc">“{q.text}”</p>
-          <p className="mt-1 text-xs text-gold">On this phone only — will send when online</p>
+          <p className="mt-1 text-xs text-gold-deep">On this phone only — will send when online</p>
         </li>
       ))}
       {captures.map((c) => {
@@ -57,7 +57,7 @@ export function CaptureInbox({ captures }: { captures: Capture[] }) {
               <>
                 <p className="flex items-center gap-1.5 text-xs text-cocoa">
                   <span className="chip bg-lavender-wash text-lavender-deep">From Gmail</span>
-                  {c.source_ref?.startsWith("gmail:mock-") && <span className="chip bg-gold-wash text-gold">Sample</span>}
+                  {c.source_ref?.startsWith("gmail:mock-") && <span className="chip bg-gold-wash text-gold-deep">Sample</span>}
                 </p>
                 <p className="mt-1.5 text-[1rem] leading-snug text-choc">{c.raw_text.split("\n")[0]}</p>
                 <p className="mt-0.5 line-clamp-2 text-[0.85rem] text-cocoa">{c.raw_text.split("\n").slice(1).join(" ").trim()}</p>

@@ -12,15 +12,15 @@ export function EventList({
       {events.map((e) => (
         <li key={e.id} className="flex items-start gap-3.5 py-3">
           <span className="mt-1 w-[4.6rem] shrink-0 text-[0.8rem] tabular-nums leading-tight text-lavender-deep">
-            {showDay && <span className="block text-[0.72rem] uppercase tracking-wide text-cocoa/80">{relativeLabel(dayOf(e, tz), today)}</span>}
+            {showDay && <span className="block text-[0.72rem] uppercase tracking-wide text-cocoa">{relativeLabel(dayOf(e, tz), today)}</span>}
             {eventTimeLabel(e, tz)}
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[1.02rem] leading-snug text-choc">{e.title}</p>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-cocoa">
               <span>Calendar</span>
-              {e.location && <><span className="text-cocoa/40">·</span><span className="truncate">{e.location}</span></>}
-              {e.is_mock && <span className="chip bg-gold-wash text-gold">Sample</span>}
+              {e.location && <><span className="text-cocoa">·</span><span className="truncate">{e.location}</span></>}
+              {e.is_mock && <span className="chip bg-gold-wash text-gold-deep">Sample</span>}
               {e.html_link && (
                 <a href={e.html_link} target="_blank" rel="noopener noreferrer" className="underline decoration-line underline-offset-2">Open</a>
               )}

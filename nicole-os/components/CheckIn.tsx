@@ -47,7 +47,7 @@ export function CheckIn({ planned, done, ctx }: { planned: Item[]; done: Item[];
                 ) : picking === i.id ? (
                   <div className="mt-3 flex items-center gap-2">
                     <input type="date" className="field" min={ctx.today} aria-label="New date"
-                      onChange={(e) => e.target.value && patch(i, { due_date: e.target.value, status: "planned" }, { label: `Moved to ${relativeLabel(e.target.value, ctx.today)}`, tone: "text-gold" })} />
+                      onChange={(e) => e.target.value && patch(i, { due_date: e.target.value, status: "planned" }, { label: `Moved to ${relativeLabel(e.target.value, ctx.today)}`, tone: "text-gold-deep" })} />
                     <button className="btn btn-ghost" onClick={() => setPicking(null)}>Cancel</button>
                   </div>
                 ) : (
@@ -55,11 +55,11 @@ export function CheckIn({ planned, done, ctx }: { planned: Item[]; done: Item[];
                     <button className="btn btn-quiet min-h-9 px-3.5 text-sm" onClick={() => patch(i, { status: "completed" }, { label: "Done ✓", tone: "text-sage-deep" })}>
                       <CheckIcon className="h-4 w-4" /> Done
                     </button>
-                    <button className="btn btn-quiet min-h-9 px-3.5 text-sm" onClick={() => patch(i, { due_date: addDays(ctx.today, 1) }, { label: "Moved to tomorrow", tone: "text-gold" })}>
+                    <button className="btn btn-quiet min-h-9 px-3.5 text-sm" onClick={() => patch(i, { due_date: addDays(ctx.today, 1) }, { label: "Moved to tomorrow", tone: "text-gold-deep" })}>
                       Tomorrow
                     </button>
                     <button className="btn btn-quiet min-h-9 px-3.5 text-sm" onClick={() => setPicking(i.id)}>Another day</button>
-                    <button className="btn btn-quiet min-h-9 px-3.5 text-sm" onClick={() => patch(i, { status: "in_progress" }, { label: "Still in progress", tone: "text-lavender" })}>
+                    <button className="btn btn-quiet min-h-9 px-3.5 text-sm" onClick={() => patch(i, { status: "in_progress" }, { label: "Still in progress", tone: "text-lavender-deep" })}>
                       In progress
                     </button>
                     <button className="btn btn-ghost min-h-9 px-3 text-sm"
@@ -80,7 +80,7 @@ export function CheckIn({ planned, done, ctx }: { planned: Item[]; done: Item[];
           <ul className="divide-y divide-line">
             {done.map((i) => (
               <li key={i.id} className="flex items-center gap-3 py-2.5 text-cocoa">
-                <CheckIcon className="h-4 w-4 text-sage" /> <span className="line-through">{i.title}</span>
+                <CheckIcon className="h-4 w-4 text-sage-deep" /> <span className="line-through">{i.title}</span>
               </li>
             ))}
           </ul>

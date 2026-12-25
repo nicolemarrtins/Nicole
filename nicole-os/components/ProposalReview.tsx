@@ -33,10 +33,10 @@ export function applyTitleAnswer(title: string, question: string, answer: string
 }
 
 const AREA_TINT: Record<AreaSlug, string> = {
-  home: "bg-gold-wash text-gold",
+  home: "bg-gold-wash text-gold-deep",
   money: "bg-sage-wash text-sage-deep",
   admin: "bg-cream text-cocoa",
-  work: "bg-lavender-wash text-lavender",
+  work: "bg-lavender-wash text-lavender-deep",
   pets: "bg-gold-wash text-cocoa",
   personal: "bg-rose-wash text-rose-deep",
   self: "bg-rose-wash text-rose-deep",
@@ -82,17 +82,17 @@ export function ProposalReview({
                 aria-label="Type"
                 value={d.type}
                 onChange={(e) => update(i, { type: e.target.value as ProposalType })}
-                className={`chip appearance-none border-0 pr-2 outline-none ${isFact ? "bg-lavender-wash text-lavender" : "bg-rose-wash text-rose-deep"}`}
+                className={`chip appearance-none border-0 pr-2 outline-none ${isFact ? "bg-lavender-wash text-lavender-deep" : "bg-rose-wash text-rose-deep"}`}
               >
                 {PROPOSAL_TYPES.map((t) => (
                   <option key={t} value={t}>{TYPE_LABEL[t]}</option>
                 ))}
               </select>
-              {d.confidence < 0.6 && <span className="chip bg-gold-wash text-gold">Check this</span>}
+              {d.confidence < 0.6 && <span className="chip bg-gold-wash text-gold-deep">Check this</span>}
               <button
                 type="button"
                 onClick={() => update(i, { skip: !d.skip })}
-                className="ml-auto -mr-1 rounded-full p-1.5 text-cocoa/70 hover:bg-cream"
+                className="ml-auto -mr-1 rounded-full p-1.5 text-cocoa hover:bg-cream"
                 aria-label={d.skip ? "Include this" : "Don't save this"}
               >
                 {d.skip ? <span className="px-1 text-xs font-semibold">Undo</span> : <CloseIcon className="h-4 w-4" />}

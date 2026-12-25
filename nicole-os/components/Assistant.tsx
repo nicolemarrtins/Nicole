@@ -81,10 +81,10 @@ export function Assistant({ initialQuestion }: { initialQuestion?: string }) {
           ) : (
             <div key={i} className="animate-rise">
               <div className="flex items-start gap-2.5">
-                <SparkIcon className="mt-1 h-4 w-4 shrink-0 text-gold" />
+                <SparkIcon className="mt-1 h-4 w-4 shrink-0 text-gold-deep" />
                 <p className="whitespace-pre-line font-serif text-[1.08rem] leading-relaxed text-choc">{m.content}</p>
               </div>
-              {m.answer?.notice && <p className="ml-6 mt-2 text-xs text-gold">{m.answer.notice}</p>}
+              {m.answer?.notice && <p className="ml-6 mt-2 text-xs text-gold-deep">{m.answer.notice}</p>}
               {m.answer && m.answer.sources.length > 0 && (
                 <details className="ml-6 mt-2 text-[0.78rem] text-cocoa">
                   <summary className="cursor-pointer select-none">
@@ -94,7 +94,7 @@ export function Assistant({ initialQuestion }: { initialQuestion?: string }) {
                     {m.answer.sources.map((s) => (
                       <li key={s.id}>
                         <span className="font-semibold">{s.source}</span> · {s.title}
-                        {s.detail ? <span className="text-cocoa/70"> · {s.detail}</span> : null}
+                        {s.detail ? <span className="text-cocoa"> · {s.detail}</span> : null}
                       </li>
                     ))}
                   </ul>

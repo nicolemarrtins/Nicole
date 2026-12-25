@@ -14,8 +14,8 @@ export function CaptureLine() {
       onClick={() => open()}
       className="mt-6 flex w-full items-center gap-3 rounded-2xl border hairline bg-white/70 px-4 py-4 text-left shadow-[0_1px_0_rgba(63,43,34,0.03)] transition-colors hover:bg-white"
     >
-      <span className="flex-1 font-serif text-[1.15rem] italic text-cocoa/70">What&apos;s on your mind?</span>
-      <MicIcon className="h-5 w-5 text-cocoa/60" />
+      <span className="flex-1 font-serif text-[1.15rem] italic text-cocoa">What&apos;s on your mind?</span>
+      <MicIcon className="h-5 w-5 text-cocoa" />
     </button>
   );
 }
@@ -26,7 +26,7 @@ export function AskCard() {
   return (
     <section className="mt-10 rounded-2xl bg-cream/80 p-5">
       <div className="flex items-center gap-2">
-        <SparkIcon className="h-5 w-5 text-gold" />
+        <SparkIcon className="h-5 w-5 text-gold-deep" />
         <h2 className="label">Ask Nicole OS</h2>
       </div>
       <form
@@ -64,5 +64,38 @@ export function RitualCard({ hour, weekday }: { hour: number; weekday: number })
       </span>
       <ChevronIcon className="h-4 w-4 text-cocoa" />
     </Link>
+  );
+}
+
+const STARTERS = [
+  "Pay electricity bill 30 Dec €84",
+  "Ask Italy for the test cases",
+  "Remember that my mortgage fixed rate ends in May 2027",
+  "Vet appointment for Luna next Tuesday at 10",
+];
+
+/** First run: nothing stored yet. Show what Nicole OS understands, one tap to try. */
+export function StartHere() {
+  const { open } = useCapture();
+  return (
+    <section className="animate-rise mt-9 rounded-2xl border hairline bg-white/60 p-5" aria-labelledby="start-here">
+      <h2 id="start-here" className="label">Start here</h2>
+      <p className="mt-2 font-serif text-[1.25rem] leading-snug text-choc">Write things down the way you&apos;d say them. Nicole OS sorts them.</p>
+      <ul className="mt-4 space-y-2">
+        {STARTERS.map((s) => (
+          <li key={s}>
+            <button onClick={() => open(s)} className="flex w-full items-center gap-2 rounded-xl bg-cream/70 px-3.5 py-3 text-left text-[0.95rem] text-choc transition-colors hover:bg-cream">
+              <span className="flex-1">“{s}”</span>
+              <ChevronIcon className="h-4 w-4 text-cocoa" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-[0.85rem] leading-relaxed text-cocoa">
+        Nothing is saved until you confirm it. Later you can{" "}
+        <Link href="/settings" className="font-semibold text-choc underline decoration-line underline-offset-4">connect Gmail, Calendar or your bank</Link>, or{" "}
+        <Link href="/sync" className="font-semibold text-choc underline decoration-line underline-offset-4">import work from Claude</Link>.
+      </p>
+    </section>
   );
 }

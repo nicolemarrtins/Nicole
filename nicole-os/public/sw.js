@@ -1,6 +1,6 @@
 // Nicole OS service worker: fast shell, offline fallback. Data is never cached —
 // it always comes fresh from the server so nothing stale is shown as current.
-const VERSION = "nos-v2";
+const VERSION = "nos-v3";
 const SHELL = ["/offline", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

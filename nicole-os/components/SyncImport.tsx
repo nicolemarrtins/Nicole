@@ -19,7 +19,7 @@ const KIND_LABEL: Record<string, string> = {
   risk: "Risk", decision: "Decision", fact: "Remember", status: "Status",
 };
 const ACTION_STYLE: Record<PlanRow["action"], string> = {
-  create: "bg-sage-wash text-sage-deep", update: "bg-gold-wash text-gold", complete: "bg-lavender-wash text-lavender-deep",
+  create: "bg-sage-wash text-sage-deep", update: "bg-gold-wash text-gold-deep", complete: "bg-lavender-wash text-lavender-deep",
   unchanged: "bg-cream text-cocoa", skip: "bg-cream text-cocoa",
 };
 const ACTION_LABEL: Record<PlanRow["action"], string> = {
@@ -140,7 +140,7 @@ export function SyncImport({ today }: { today: string }) {
           <p className="mt-1.5 font-serif text-[1.35rem] leading-snug text-choc">
             {plan.projects.map((p, i) => (
               <span key={p.name}>
-                {i > 0 && <span className="text-cocoa/60"> · </span>}
+                {i > 0 && <span className="text-cocoa"> · </span>}
                 {p.name}
                 {!p.existingId && <span className="chip ml-1.5 align-middle bg-sage-wash text-sage-deep">New project</span>}
               </span>
@@ -226,11 +226,11 @@ function ReviewRow({ row: r, today, checked, disabled, onToggle }: { row: PlanRo
           <span className={`mt-0.5 block text-[1rem] ${r.action === "unchanged" || r.action === "skip" ? "text-cocoa" : "text-choc"}`}>{r.title}</span>
           {facts.length > 0 && <span className="mt-0.5 block text-[0.8rem] text-cocoa">{facts.join(" · ")}</span>}
           {r.changes.length > 0 && (
-            <span className="mt-0.5 block text-[0.8rem] text-gold">
+            <span className="mt-0.5 block text-[0.8rem] text-gold-deep">
               {r.changes.map((c) => `${FIELD_LABEL[c.field] ?? c.field}: ${show(c.from, today)} → ${show(c.to, today)}`).join(" · ")}
             </span>
           )}
-          {r.action !== "create" && <span className="mt-0.5 block text-[0.78rem] text-cocoa/80">{r.reason}</span>}
+          {r.action !== "create" && <span className="mt-0.5 block text-[0.78rem] text-cocoa">{r.reason}</span>}
         </span>
       </label>
     </li>

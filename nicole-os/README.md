@@ -8,7 +8,7 @@ files it in the right area of life, checks it isn't a duplicate, and shows it at
 
 Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## What works now (Phases 1–4)
+## What works now (all five phases)
 
 | | |
 |---|---|
@@ -33,7 +33,9 @@ Design and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | **Try it without accounts** | Each connection has *Try with sample data*, clearly labelled **MOCK · sample data** and **Sample** everywhere it shows, removable in one tap. |
 | **Claude Project Sync** | For work, without touching your employer's systems. Copy the *Sync prompt* (Ask → Claude Project Sync), paste it at the end of a Claude project conversation, paste Claude's answer into Nicole OS (the Sync page or quick capture). You get an **import preview** — "2 tasks · 1 deadline · 1 milestone · 1 waiting-for item…" — with **Add all**, **Review individually** and **Discard**. Duplicates are recognised (same project, or anywhere by title and date), a moved date becomes an update, "DONE" lines mark the matching task done, and items from an earlier sync that weren't mentioned are listed but left open unless you tick them. A month alone ("February") is never turned into a day. Lines it can't place are listed, never dropped. Every pasted sync is kept verbatim in Sync history; every imported item records *Source: Claude Sync*, the original line and the import. |
 | **Areas & projects** | Home, Money, Admin, Work, Pets, Personal, Self, Projects. Each has open items, projects and memories. Projects show actions, waiting-fors, milestones, risks and decisions. |
-| **PWA** | Installable on iPhone (Share → Add to Home Screen), runs full screen, respects safe areas, has an offline page. |
+| **PWA** | Installable on iPhone (Share → Add to Home Screen — Home shows the two steps until you install or dismiss them; browsers with an install prompt get a button). Runs full screen, respects safe areas, has an offline page, and a banner says when you're offline and how many captures are waiting on the phone. |
+| **First run, loading, errors** | A new account gets a *Start here* card with example captures to try. Pages show a skeleton while loading. If a page fails, it says your data is safe and offers a retry. |
+| **Accessibility** | Every page and sheet passes an axe-core audit (WCAG 2 AA) with no violations, with and without data: text contrast is at least 4.5:1, keyboard focus is always visible, there's a skip link, sheets close with Escape, keep Tab inside and return focus, tap targets are at least 44 px, status messages are announced, and animations stop when *Reduce Motion* is on. |
 | **Auth & security** | Supabase magic link (no passwords). Row-level security on every table. API keys are server-only. |
 
 ## Mocked, not connected, or later
