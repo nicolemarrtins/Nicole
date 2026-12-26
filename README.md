@@ -6,6 +6,8 @@
 >
 > **And:** [Las Tres · gym](gym/) — a 12-week beginner gym program for three sisters, with a strength plan and an FND-adapted gentle plan. See [`gym/README.md`](gym/README.md).
 >
+> **And:** [En casa](casa/) — a 12-week home training plan (bands, jump rope, mat, block, light dumbbells) with morning, afternoon and evening sessions, animated warm-ups and dog walks. See [`casa/README.md`](casa/README.md).
+>
 > **And:** [Cielo](stars/) — a birth-chart app calculated with astronomical precision (daily transits, the Moon, synastry, a sky calendar and an on-device experiment that tests the readings). See [`stars/README.md`](stars/README.md).
 
 A personal 180-day program for becoming more articulate, better read and more confident in English — built as an installable, offline-first web app.

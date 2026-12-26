@@ -28,7 +28,7 @@ self.addEventListener("fetch", function (e) {
     return;
   }
   if (url.origin !== location.origin) return;
-  if (/\/(stars|swift|gym)\//.test(url.pathname)) return; // sibling apps in this repo have their own service workers
+  if (/\/(stars|swift|gym|casa)\//.test(url.pathname)) return; // sibling apps in this repo have their own service workers
   // app shell: cache first, refresh in background
   e.respondWith(caches.open(VERSION).then(function (c) {
     return c.match(req, { ignoreSearch: true }).then(function (hit) {

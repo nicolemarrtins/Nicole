@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>En casa</title>
+<meta name="claude:search" content="App en español para entrenar en casa con ligas, cuerda, mat, bloque y mancuernas de 2 kg. Plan de 12 semanas de fuerza, abdomen, resistencia, postura y flexibilidad, con rutinas de mañana, tarde y noche, calentamientos ilustrados y salidas con la perra. Una sesión guiada con figuras animadas, tiempos y voz lleva paso a paso y guarda series, pruebas y medidas. Mandarina, rosa y ciruela, tipo tracker de entrenamiento o entrenadora personal.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Plan de 12 semanas para entrenar en casa: fuerza, abdomen, cuerda, postura y flexibilidad, con sesiones guiadas y animadas.">
+<meta name="theme-color" content="#ff6a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="En casa">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gabarito:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/casa.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#hoy"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30L32 9l24 21v23a4 4 0 01-4 4H12a4 4 0 01-4-4z" fill="#3a0b33"/><path d="M22 41h20" stroke="#ff6a1a" stroke-width="5"/><path d="M20 33v16M44 33v16" stroke="#ffc2d1" stroke-width="7" stroke-linecap="round"/></svg>En casa</a>
+  <span id="sync">Guardado aquí</span>
+  <a class="gear" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg></a>
+</header>
+<main id="main" tabindex="-1"><p class="loading">Preparando tu plan…</p></main>
+<nav class="tabbar" aria-label="Secciones">
+  <a data-nav="hoy" href="#hoy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Hoy</a>
+  <a data-nav="rutinas" href="#rutinas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h3v4H2zM19 10h3v4h-3zM5.500 6.500H9v11H5.500zM15 6.500h3.500v11H15zM9 10.700h6v2.600H9z"/></svg>Rutinas</a>
+  <a data-nav="progreso" href="#progreso"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z"/></svg>Progreso</a>
+  <a data-nav="guia" href="#guia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6.200C9 4.700 6 4.300 3 4.700v14c3-.4 6 0 8 1.500zM13 6.200c2-1.500 5-1.900 8-1.500v14c-3-.4-6 0-8 1.500z"/></svg>Guía</a>
+</nav>
+<div id="player" class="player" hidden></div>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="js/figures.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+try { if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {}
+</script>
+</body>
+</html>
