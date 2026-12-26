@@ -86,6 +86,33 @@ window.CASA = (() => {
   };
   Object.keys(EX).forEach((k) => { const e = EX[k]; EX[k] = { id: k, n: e[0], z: e[1].split(" "), eq: e[2], how: e[3], feel: e[4], avoid: e[5], up: e[6] }; });
 
+  /* Palabras de cada mitad de la repetición. Si la primera es "Baja", la bajada lenta va primero */
+  const PH = {};
+  [["Baja", "Sube", "sentadilla sentadilla0 sumo rumano rumano1 bisagra zancada split lateral flexionrod flexion pica bajarpiernas"], ["Sube", "Baja", "puente puente1 abduccion patada pantorrilla presshombro elevacion curl superman angel thruster encoger"], ["Baja", "Vuelve", "bicho"], ["Estira", "Vuelve", "pajaroperro patadatri tricepsarriba"], ["Abre", "Cierra", "almeja"], ["Abre", "Vuelve", "abrir rotacion"], ["Abre", "Junta", "caminalateral"], ["Tira", "Suelta", "remo remoinc"], ["Atrás", "Suelta", "menton"], ["Gira", "Gira", "bicicleta"], ["Toca", "Toca", "toquehombro"]]
+    .forEach((g) => g[2].split(" ").forEach((x) => { PH[x] = [g[0], g[1]]; }));
+  const TWO = { bicicleta: 2, toquehombro: 2 }; // dos repeticiones por vuelta de la figura
+  const DUO = "sentadilla sentadilla0 sumo zancada split lateral thruster rumano rumano1 flexion flexionrod".split(" "); // la segunda zona trabaja igual que la primera
+  const ALT = { bicho: 1 };                     // alterna los lados dentro de la misma vuelta
+  const UNI = "zancada split lateral almeja abduccion caminalateral patada puente1 rumano1 planchalat pajaroperro bicho tobillo rotacion zancadagiro zancadabaja mediosplit figura4 isquio inclinacion cuadriceps".split(" ");
+
+  /* Molestias: qué se cambia por qué */
+  const PAIN = {
+    rodilla: ["Rodillas", { split: "puente1", zancada: "rumano1", lateral: "abduccion", pared: "puente", thruster: "presshombro", cuerda: "pasoabierto", cuerdaalt: "marcha", saltitos: "marcha", zancadagiro: "rotacion", nino: "rodillaspecho", trote: "paseorapido" }],
+    espalda: ["Espalda baja", { rumano: "puente", rumano1: "puente1", remoinc: "abrir", bajarpiernas: "bicho", encoger: "bicho", hueco: "plancha", bicicleta: "bicho", superman: "pajaroperro", cobra: "nino", pinza: "isquio", thruster: "sentadilla" }],
+    muneca: ["Muñecas", { flexion: "presshombro", flexionrod: "presshombro", pica: "elevacion", escalador: "bicicleta", toquehombro: "plancha", oruga: "bisagra", escapula: "angel", pajaroperro: "bicho", perroabajo: "isquio", cobra: "pechobloque" }],
+    hombro: ["Hombros", { presshombro: "curl", elevacion: "abrir", pica: "remo", flexion: "flexionrod", tricepsarriba: "patadatri", thruster: "sentadilla", toquehombro: "plancha", escalador: "bicicleta", planchalat: "bicicleta" }]
+  };
+
+  /* Extra para la meta principal, en los días del plan que no la trabajan. [título, por nivel] */
+  const EXTRA = {
+    gl: ["glúteos", [["puente 15", "almeja 12/l"], ["puente1 10/l", "abduccion 15/l"], ["puente1 12/l", "patada 20/l"]]],
+    pi: ["piernas", [["sentadilla 12", "pantorrilla 15"], ["sumo 15", "pantorrilla 20"], ["split 10/l", "pantorrilla 25"]]],
+    ab: ["abdomen", [["bicho 8/l", "plancha 20s"], ["bajarpiernas 10", "plancha 40s"], ["bicicleta 24", "hueco 20s"]]],
+    br: ["brazos", [["curl 12", "patadatri 12"], ["curl 15", "tricepsarriba 15"], ["curl 15", "elevacion 15"]]],
+    po: ["postura", [["angel 8", "menton 8"], ["angel 10", "abrir 15"], ["angel 12", "abrir 20"]]]
+  };
+  const DAYT = { casa: "En casa", gym: "Gym", paseo: "Paseo", libre: "Descanso" };
+
   const ZONES = { gl: "Glúteos", qu: "Muslos", ha: "Atrás del muslo", ca: "Pantorrillas", ab: "Abdomen", es: "Espalda y postura", ho: "Hombros", bi: "Bíceps", tr: "Tríceps", pe: "Pecho" };
 
   /* Calentamientos: subir el pulso → movilizar → activar → ensayar */
@@ -186,9 +213,10 @@ window.CASA = (() => {
   ];
 
   const GUIDE = [
-    ["Cómo funciona el plan", "<p>Son cinco sesiones que rotan: glúteos y piernas, cuerda y abdomen, brazos y postura, flexibilidad, y cuerpo completo. La app te da la que sigue. Si un día no puedes, no pierdes nada: continúas donde ibas.</p><p>Cada 20 sesiones subes de nivel: Base, Fuerte y Definir. A cinco por semana son 12 semanas. Con tres por semana también cambias, solo que más lento.</p><p>Las rutinas de mañana, tarde y noche y las salidas con la perra se suman cuando quieras. No reemplazan al plan, salvo el día que solo tengas 10 minutos.</p>"],
+    ["Cómo te entrena la app", "<ul><li><b>La figura marca el ritmo.</b> Haz la repetición a la vez que ella: la app cuenta sola y en voz alta. Si prefieres ir por tu cuenta, quita “Cuenta conmigo” en Ajustes.</li><li><b>Después de cada ejercicio</b> te pregunta cuántas más te salían. Responde sin pena: casi todo el mundo cree que le faltaban menos de las que podía, en promedio una.</li><li><b>Cambiar un ejercicio:</b> tócalo y elige otro del mismo músculo. Se queda guardado.</li><li><b>Así no:</b> cada ejercicio con un error típico te lo muestra en rojo.</li><li><b>Ritmo de fondo:</b> va a 120 golpes por minuto, un salto de cuerda por golpe. La música mejora un poco el rendimiento y baja la sensación de esfuerzo.</li></ul>"],
+    ["Cómo funciona el plan", "<p>Son cinco sesiones que rotan: glúteos y piernas, cuerda y abdomen, brazos y postura, flexibilidad, y cuerpo completo. La app te da la que sigue. Si un día no puedes, no pierdes nada: continúas donde ibas.</p><p>En “Tu plan a medida” eliges qué quieres notar primero, qué días vas al gym y qué te molesta. Lo que elijas sale más veces y suma un bloque extra los demás días.</p><p>Cada 20 sesiones subes de nivel: Base, Fuerte y Definir. A cinco por semana son 12 semanas. Con tres por semana también cambias, solo que más lento.</p><p>Las rutinas de mañana, tarde y noche y las salidas con la perra se suman cuando quieras. No reemplazan al plan, salvo el día que solo tengas 10 minutos.</p>"],
     ["Mañana, tarde o noche", "<ul><li><b>Mañana:</b> una sola sesión de ejercicio ya sube la sensación de energía; la mayoría de los estudios usó de 20 a 40 minutos a ritmo moderado. Al levantarte estás más rígida, por eso, si haces una sesión fuerte a esa hora, la app suma dos minutos en el mat antes de calentar.</li><li><b>Tarde:</b> buen momento para el plan fuerte.</li><li><b>Noche:</b> entrenar no daña el sueño, salvo lo muy intenso en la última hora antes de acostarte. Por eso aquí todo es suave y sin saltos.</li></ul><p>El mejor horario es el que repites.</p>"],
-    ["Por qué 2 kg sí sirven", "<p>El músculo crece parecido con poco o mucho peso si la serie termina cerca del límite. Con cargas ligeras ese esfuerzo final es lo que más importa. Las ligas dan ganancias de fuerza parecidas a las pesas.</p><p>Por eso la app te pregunta cuántas repeticiones más te salían. Si te sobraban cuatro o más, la próxima vez te lo pone más difícil: bajar lento, pausas, una sola pierna o una liga más fuerte.</p><p>Para fuerza máxima el peso alto gana. Ahí es donde el gimnasio complementa.</p>"],
+    ["Por qué 2 kg sí sirven", "<p>El músculo crece parecido con poco o mucho peso si la serie termina cerca del límite. Con cargas ligeras ese esfuerzo final es lo que más importa. Las ligas dan ganancias de fuerza parecidas a las pesas.</p><p>Por eso la app te pregunta cuántas repeticiones más te salían. Si te sobraban cuatro o más, la próxima vez te lo pone más difícil: bajar lento, pausas, una sola pierna o una liga más fuerte.</p><p>Ir lento no hace crecer más por sí mismo: entre medio segundo y ocho por repetición, el resultado es parecido. Sirve para que 2 kg te cuesten y para cuidar la técnica.</p><p>Para fuerza máxima el peso alto gana. Ahí es donde el gimnasio complementa.</p>"],
     ["El calentamiento", "<p>Cada sesión fuerte abre con unos 6 minutos en cuatro pasos: subir el pulso, movilizar, activar y ensayar el movimiento. En una revisión de 32 estudios, calentar mejoró el rendimiento en el 79 % de las medidas.</p><p>Los estiramientos largos van al final o en su propia sesión.</p>"],
     ["Abdomen: lo que nadie te dice", "<p>Los abdominales te hacen más fuerte y firme, pero no queman la grasa de la barriga en concreto. Que se marque depende de la grasa corporal total: fuerza, caminar mucho, dormir y comer bien. Un estudio pequeño de 2023 apunta lo contrario, pero la mayoría de la evidencia va en esta dirección.</p>"],
     ["Con tu perra", "<ul><li>Los primeros minutos son de ella: que huela y haga sus cosas.</li><li>Pon el dorso de tu mano 7 segundos en el asfalto. Si te quema, a ella también: ve temprano o por el pasto.</li><li>Lleva agua. Si jadea muy fuerte, se queda atrás o se echa, se acabó el entreno.</li><li>El trote es para perras adultas y sanas. Con cachorras, mayores, de hocico corto o con algún problema, pregunta antes al veterinario.</li><li>En casa, la cuerda y las mancuernas lejos de ella.</li></ul><p>Caminar rápido cuenta para los 150 minutos semanales de actividad que recomienda la OMS. Los intervalos de 3 y 3 vienen de un ensayo con personas de unos 63 años, así que tómalo como punto de partida y sube el ritmo si te queda fácil.</p>"],
@@ -204,6 +232,9 @@ window.CASA = (() => {
     ["Cargas ligeras y pesadas, músculo parecido (Schoenfeld 2017)", "https://pubmed.ncbi.nlm.nih.gov/28834797/"],
     ["Carga, músculo y fuerza (Lopez 2021)", "https://pubmed.ncbi.nlm.nih.gov/33433148/"],
     ["Con poco peso importa llegar cerca del límite (Lasevicius 2022)", "https://pubmed.ncbi.nlm.nih.gov/31895290/"],
+    ["Cuánto fallamos al calcular las repeticiones que quedan (Halperin 2022)", "https://pubmed.ncbi.nlm.nih.gov/34542869/"],
+    ["Velocidad de la repetición y músculo (Schoenfeld 2015)", "https://pubmed.ncbi.nlm.nih.gov/25601394/"],
+    ["Música y ejercicio, 139 estudios (Terry 2020)", "https://bura.brunel.ac.uk/handle/2438/19875"],
     ["Calentar mejora el rendimiento (Fradkin 2010)", "https://pubmed.ncbi.nlm.nih.gov/19996770/"],
     ["Una sesión de ejercicio y la energía (Loy 2013)", "https://informahealthcare.com/doi/abs/10.1080/21641846.2013.843266"],
     ["Ejercicio de noche y sueño (Stutz 2019)", "https://pubmed.ncbi.nlm.nih.gov/30374942/"],
@@ -217,5 +248,5 @@ window.CASA = (() => {
     ["Proteína y músculo (Morton 2018)", "https://pubmed.ncbi.nlm.nih.gov/28698222/"],
     ["Guías de actividad física de la OMS (2020)", "https://www.ncbi.nlm.nih.gov/books/NBK566048/"]
   ];
-  return { EX, ZONES, WARM, CAMA, COOL, LEVELS, DAYS, SES, WALKS, GOALS, MOM, TESTS, GUIDE, SOURCES };
+  return { PH, DUO, TWO, ALT, UNI, PAIN, EXTRA, DAYT, EX, ZONES, WARM, CAMA, COOL, LEVELS, DAYS, SES, WALKS, GOALS, MOM, TESTS, GUIDE, SOURCES };
 })();

@@ -67,8 +67,8 @@ window.FIG = (() => {
     hueco: { fo: ["ab"], k: [{ p: [120, 164], l: -76, c: 6, a: [259, 0], u: [100, 0], t: 110 }, { p: [120, 164], l: -73, c: 6, a: [257, 0], u: [102, 0], t: 112 }], tl: HOLD },
     toquehombro: { fo: ["ab", "sh"], k: [x(plank, { b: [163, 170, -1] }), x(plank, { a: [168, 134, -1], b: [163, 170, -1] }), x(plank, { b: [172, 132, -1] })], tl: [[1, .5, .35], [0, .5, .1], [2, .5, .35], [0, .5, .1]] },
     encoger: { fo: ["ab"], k: [x(sup, { n: [72, 165], u: [172, 96], t: 160 }), x(sup, { n: [72, 165], l: -109, c: 8, h: 34, u: [212, 100], t: 200 })], tl: [[1, .9, .3], [0, 1.7, .1]] },
-    cuerda: { F: 1, rope: 1, nm: 1, sh: 1, ar: 0, fo: ["ca"], k: [{ p: [120, 103], l: 0, a: [152, 92, .8], u: [127, 171, .4] }, { p: [120, 94], l: 0, a: [152, 86, .8], u: [127, 162, .2], t: 8, w: -8 }], tl: [[1, .27, 0], [0, .27, 0]] },
-    cuerdaalt: { F: 1, rope: 1, nm: 1, sh: 1, ar: 0, fo: ["ca"], k: [{ p: [120, 100], l: 0, a: [152, 90, .8], u: [127, 169, .3], v: [111, 156, -1] }, { p: [120, 100], l: 0, a: [152, 90, .8], u: [129, 156, 1], v: [113, 169, -.3] }], tl: [[1, .27, 0], [0, .27, 0]] },
+    cuerda: { F: 1, rope: 1, nm: 1, sh: 1, ar: 0, fo: ["ca"], k: [{ p: [120, 103], l: 0, a: [152, 92, .8], u: [127, 171, .4] }, { p: [120, 94], l: 0, a: [152, 86, .8], u: [127, 162, .2], t: 8, w: -8 }], tl: [[1, .25, 0], [0, .25, 0]] },
+    cuerdaalt: { F: 1, rope: 1, nm: 1, sh: 1, ar: 0, fo: ["ca"], k: [{ p: [120, 100], l: 0, a: [152, 90, .8], u: [127, 169, .3], v: [111, 156, -1] }, { p: [120, 100], l: 0, a: [152, 90, .8], u: [129, 156, 1], v: [113, 169, -.3] }], tl: [[1, .25, 0], [0, .25, 0]] },
     saltitos: { F: 1, nm: 1, sh: 1, fo: ["ca"], k: [{ p: [120, 103], l: 0, a: [139, 101, 1], u: [128, 171, .5] }, { p: [120, 94], l: 0, a: [139, 92, 1], u: [128, 162, .2], t: 8, w: -8 }], tl: [[1, .25, 0], [0, .25, .04]] },
     pasoabierto: { F: 1, nm: 1, sh: 1, fo: ["sh", "ca"], k: [{ p: [120, 102], l: 0, a: [12, 8], b: [-12, -8], u: [128, 171, .4], v: [112, 171, -.4] }, { p: [128, 106], l: 0, a: [150, 12], b: [-150, -12], u: [160, 171, .5], v: [112, 171, -.3] }, { p: [112, 106], l: 0, a: [150, 12], b: [-150, -12], u: [128, 171, .3], v: [80, 171, -.5] }], tl: [[1, .42, .06], [0, .42, .04], [2, .42, .06], [0, .42, .04]] },
     marcha: { nm: 1, sh: 1, fo: ["qu"], ar: 0, T: 1.1, fn: (t) => { const s = Math.sin(t * 2 * Math.PI), up = (z) => Math.max(0, z); return { p: [110, 100], l: 3, a: [-34 * s, 62], b: [34 * s, 62], u: [4 + 74 * up(s), 6 + 82 * up(s)], v: [4 + 74 * up(-s), 6 + 82 * up(-s)], fix: 1 }; } },
@@ -98,6 +98,17 @@ window.FIG = (() => {
     /* con la perra */
     paseo: walk(1.15, 24, 34, 18, 4), paseorapido: walk(.82, 30, 48, 34, 7), trote: walk(.62, 38, 84, 40, 9, 1), olfatea: walk(1.9, 15, 24, 9, 2)
   };
+  /* errores típicos: solo lo que cambia en la pose final (o en todas con k0) */
+  const BAD = {
+    sentadilla: { fo: ["la"], k1: { p: [96, 142], l: 56, c: 11, h: -16, a: [70, 8], u: [110, 164, 1], t: 48 } }, sumo: { fo: ["ad"], k1: { p: [120, 130], a: [121, 135, .6], u: [149, 171, .12] } },
+    puente: { fo: ["la"], k1: { l: -127, c: -11, h: 37 } }, puente1: { fo: ["la"], k1: { l: -108, c: -9, h: 18, u: [98, 0] } }, rumano: { fo: ["la"], k1: { p: [96, 103], l: 84, c: 17, h: 34, a: [-4, 2] } }, rumano1: { fo: ["la"], k1: { l: 74, c: 16, h: 26, a: [4, 0], u: [-62, 40] } },
+    zancada: { fo: ["qu"], k1: { p: [126, 136], l: 24, u: [96, 163, 1], v: [132, 169, 1] } }, split: { fo: ["qu"], k1: { p: [122, 136], l: 26 } }, plancha: { fo: ["la"], k0: { p: [118, 163], l: 67, c: -7, h: -18, u: [46, 163, -.12] }, k1: { p: [118, 164], l: 66, c: -7, h: -18, u: [46, 163, -.12] } },
+    planchalat: { fo: ["ob"], k0: { p: [130, 163], l: -61, u: [85, 0], v: [84, 0] }, k1: { p: [130, 164], l: -60, u: [85, 0], v: [84, 0] } }, flexionrod: { fo: ["la"], k1: { p: [90, 141], l: 107, h: -14, u: [-35, 80] } }, flexion: { fo: ["la"], k1: { p: [115, 166], l: 78, c: -8, h: -16, u: [44, 163, -.1] } },
+    remo: { fo: ["ne"], k1: { l: -26, c: 9, h: 20, a: [92, 126, -1] } }, remoinc: { fo: ["la"], k0: { c: 16, h: 24 }, k1: { c: 16, h: 24, l: 44 } }, curl: { fo: ["la"], k1: { p: [116, 100], l: -13, c: -6, a: [42, 104] } }, elevacion: { fo: ["ne"], k1: { a: [122, 10] } }, patadatri: { fo: ["sh"], k1: { a: [-28, 6], l: 48 } }, presshombro: { fo: ["ne"], k1: { a: [166, 22, -1] } },
+    bajarpiernas: { fo: ["la"], k1: { c: -11, u: [102, 4] } }, bicho: { fo: ["la"], k1: { c: -10 } }, patada: { fo: ["la"], k1: { c: -13, h: -24, u: [-124, 62], t: -120 } }, superman: { fo: ["ne"], k1: { h: -40 } }, pajaroperro: { fo: ["la"], k1: { c: -12, h: -22, v: [-120, 0], w: -110 } }, hueco: { fo: ["la"], k0: { c: -9, l: -80 }, k1: { c: -10, l: -79 } }, escalador: { fo: ["sh"], k0: { p: [106, 112], l: 93 }, k1: { p: [106, 112], l: 93 } },
+    cuerda: { fo: ["qu"], k0: { a: [168, 78, .5] }, k1: { p: [120, 88], a: [168, 74, .5], u: [130, 149, 1] } }, pinza: { fo: ["la"], k1: { l: 38, c: 20, h: 34, a: [130, 150, -.4] } }, perroabajo: { fo: ["la"], k0: { p: [102, 112], c: 13 }, k1: { p: [102, 112], c: 13 } }, menton: { fo: ["ne"], k1: { hx: 5, h: 30 } }, thruster: { fo: ["la"], k0: { p: [96, 141], l: 52, c: 11, u: [110, 164, 1], t: 48 } }, pared: { fo: ["qu"], k0: { p: [70, 122], u: [92, 171, 1] }, k1: { p: [70, 123], u: [92, 171, 1] } }
+  };
+  Object.keys(BAD).forEach((id) => { const b = BAD[id], e = E[id]; E[id + "!"] = Object.assign({}, e, { bad: 1, fo: b.fo, ar: 0, k: e.k.map((f, i) => (i ? Object.assign({}, f, b.k1) : Object.assign({}, f, b.k0))) }); });
   function walk(T, th, kn, arm, lean, run) {
     return { out: 1, dog: 1, sh: 1, nm: 1, ar: 0, T: T, fo: ["qu", "ca"], spd: 60 / T, fn: (t) => {
       const w = t * 2 * Math.PI, leg = (o) => { const s = Math.sin(w + o), c = Math.cos(w + o); return [th * s + 4, 6 + kn * Math.max(0, c) * (run ? 1 : .95)]; };
@@ -173,6 +184,19 @@ window.FIG = (() => {
     return cache[id] = m;
   }
 
+  /* variante con otro ritmo: ecc = segundos de la bajada, hold = pausa en el punto más duro; first = la bajada va primero */
+  function tempo(id, ecc, hold, first) {
+    const e = E[id]; if (!e || e.fn || !e.tl && !e.k || (!ecc && !hold)) return id;
+    const key = id + "~" + (ecc || 0) + "-" + (hold || 0);
+    if (!E[key]) E[key] = Object.assign({}, e, { tl: (e.tl || [[1, 1.5, .4], [0, 1.1, .35]]).map((z) => [z[0], ecc && (first === 2 || (z[0] !== 0) === !!first) ? ecc : z[1], hold && z[0] !== 0 ? hold : z[2]]) });
+    return key;
+  }
+  function phase(id, t) { // en qué parte de la repetición va
+    const m = meta(id); if (!m.tl) return null; t = ((t % m.T) + m.T) % m.T;
+    for (const z of m.tl) { if (t < z[1]) return { out: z[0] !== 0, hold: 0, f: t / z[1], len: z[1], left: z[1] - t }; t -= z[1]; if (t < z[2]) return { out: z[0] !== 0, hold: 1, f: t / z[2], len: z[2], left: z[2] - t }; t -= z[2]; }
+    return { out: false, hold: 1, f: 1, len: 0, left: 0 };
+  }
+
   /* ---------- dibujo ---------- */
   function cap(a, b, ra, rb) { // cápsula cónica
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -204,16 +228,43 @@ window.FIG = (() => {
     const pts = L.concat(R.reverse());
     return "M" + pts.map(P).join("L") + "Z";
   }
-  function leg(H, K, A, toe, far, sh, F) {
-    const c = far ? V("leg2") : V("leg"), m = mix(K, A, .36);
-    let s = path(cap(H, K, F ? 8.6 : 9.6, 6.1), c) + path(cap(K, m, 6, 5.9), c) + path(cap(m, A, 5.9, 3.5), c);
-    if (!sh) s += path(cap(mix(K, A, .86), A, 3.6, 3.3), far ? V("sk2") : V("sk"));
-    const v = dir(toe), L = F ? 7.5 : 12, tip = add(A, v, L);
-    if (sh) s += path(cap(add(A, v, -1), tip, 5, 3.4), far ? V("sho2") : V("sho")) + line("M" + P(add(add(A, v, -4), [v[1] * -4.6, v[0] * 4.6].map((z) => (F ? 0 : z)), 1)) + "L" + P(add(tip, F ? [0, 2.6] : [v[1] * -3, v[0] * 3])), V("sole"), 1.6, F ? ' opacity="0"' : "");
-    else s += path(cap(A, tip, 3.9, 2.5), far ? V("sk2") : V("sk"));
+  /* tubo de dos tramos con perfil propio: silueta continua, sin quiebres. w = [t, delante, detrás] */
+  const LG = [-.55, -.83]; // hacia la luz de la ventana
+  const nrm = (a, b) => { const v = dir(ang(a, b)); return [v[1], -v[0]]; };
+  function tube(a, b, c, w1, w2, col, shade, rj) {
+    const n1_ = nrm(a, b), n2_ = nrm(b, c), v1 = dir(ang(a, b)), v2 = dir(ang(b, c)), L = [], R = [];
+    const run = (p, q, n, w) => w.forEach((z) => { const m = mix(p, q, z[0]); L.push(add(m, n, z[1])); R.push(add(m, n, -z[2])); });
+    const out = v2[0] * n1_[0] + v2[1] * n1_[1], bis = [n1_[0] + n2_[0], n1_[1] + n2_[1]], bl = Math.hypot(bis[0], bis[1]) || 1, wj = rj + 1.1;
+    run(a, b, n1_, w1);
+    if (Math.abs(out) > .25 && bl > .2) (out < 0 ? L : R).push(add(add(b, n1_, (out < 0 ? 1 : -1) * wj), v1, 1), add(b, bis, (out < 0 ? 1 : -1) * wj * 1.12 / bl), add(add(b, n2_, (out < 0 ? 1 : -1) * wj), v2, -1));
+    run(b, c, n2_, w2);
+    const e = w2[w2.length - 1], pts = [add(a, v1, -w1[0][1] * .75)].concat(L, [add(c, v2, e[1] * .8)], R.reverse());
+    let s = path(smooth(pts), col) + (rj ? dot(b, rj, col) : "");
+    if (shade) [[a, b, n1_, w1], [b, c, n2_, w2]].forEach((g) => {
+      const d = g[2][0] * LG[0] + g[2][1] * LG[1], k = d < 0 ? 1 : -1, q = Math.min(1, Math.abs(d) * 1.15), i = k > 0 ? 1 : 2;
+      if (q < .12) return;
+      const o = g[3].map((z) => add(mix(g[0], g[1], z[0]), g[2], k * z[i] * .9)), f = g[3].map((z) => add(mix(g[0], g[1], z[0]), g[2], k * z[i] * (.9 - .72 * q)));
+      s += path(smooth(o.concat(f.reverse())), shade, ` opacity="${n1(q * 10) / 10 * .9}"`);
+    });
     return s;
   }
-  const arm = (S, El, W, far) => { const c = far ? V("sk2") : V("sk"), v = dir(ang(El, W)); return dot(S, 6, c) + path(cap(S, El, 5.7, 4.3), c) + path(cap(El, W, 4.4, 2.9), c) + path(cap(add(W, v, 0), add(W, v, 4), 3.5, 2.9), c); };
+  const TH1 = [[.02, 8.6, 9.2], [.3, 9.2, 8.6], [.62, 7.8, 7.2], [.92, 6.2, 5.7]], TH2 = [[.08, 5.9, 5.7], [.32, 4.9, 7], [.62, 4.2, 5.4], [.96, 3.3, 3.5]];
+  const FT1 = [[.02, 8.2, 8.2], [.3, 8.7, 8.4], [.62, 7.5, 7.3], [.92, 6, 6]], FT2 = [[.08, 5.8, 5.8], [.32, 5.9, 5.9], [.62, 4.8, 4.8], [.96, 3.4, 3.4]];
+  function leg(H, K, A, toe, far, sh, F) {
+    const c = far ? V("leg2") : V("leg"), v = dir(toe), L = F ? 7.5 : 12, tip = add(A, v, L), side = F ? 0 : 1;
+    let s = "";
+    if (!sh) s += path(cap(mix(K, A, .8), A, 3.5, 3.3), far ? V("sk2") : V("sk"));
+    const foot = sh ? path(cap(add(A, v, -1), tip, 5, 3.4), far ? V("sho2") : V("sho")) + (F ? "" : line("M" + P(add(add(A, v, -4), [v[1] * -4.6, v[0] * 4.6])) + "L" + P(add(tip, [v[1] * -3, v[0] * 3])), V("sole"), 1.6))
+      : path(cap(A, tip, 3.9, 2.5), far ? V("sk2") : V("sk")) + (far || F ? "" : path(cap(add(A, v, 1), add(tip, v, -1), 1.6, 1), V("sk3"), ' opacity=".5"'));
+    s += foot + tube(H, K, sh ? A : mix(K, A, .9), F ? FT1 : TH1, F ? FT2 : TH2, c, far ? "" : V("leg3"), 5.8);
+    if (!far) { const o = side ? 1.2 : 0, a = add(mix(H, K, .12), nrm(H, K), -o), b = add(K, nrm(H, K), -o * .4), d = add(mix(K, A, .82), nrm(K, A), -o); if (side) s += `<path d="M${P(a)}Q${P(mix(a, b, .5))} ${P(mix(a, b, .8))}Q${P(b)} ${P(mix(b, d, .2))}L${P(d)}" fill="none" stroke="${V("leg4")}" stroke-width="1.5" stroke-linecap="round" opacity=".75"/>`; }
+    return s;
+  }
+  const AR1 = [[.0, 5.6, 5.6], [.35, 5.3, 5.2], [.7, 4.5, 4.5], [.95, 4.1, 4]], AR2 = [[.08, 4.2, 4.2], [.3, 4.4, 4.3], [.65, 3.5, 3.5], [1, 2.6, 2.6]];
+  function arm(S, El, W, far) {
+    const c = far ? V("sk2") : V("sk"), v = dir(ang(El, W)), n = nrm(El, W);
+    return dot(S, 5.7, c) + path(cap(W, add(W, v, 4.6), 3.3, 2.7), c) + path(cap(add(W, n, 1.6), add(add(W, v, 3), n, 4), 1.7, 1.3), c) + tube(S, El, W, AR1, AR2, c, far ? "" : V("sk3"), 4);
+  }
   function head(J, vel) {
     const c = J.HD, u = J.hu, f = J.hf, at = (a, b) => add(add(c, f, a), u, b);
     if (J.F) {
@@ -260,20 +311,22 @@ window.FIG = (() => {
       + path(cap(add(H, [-3.6, -4]), add(H, [-7 - spd * 2, 6 - spd * 3]), 3.6, 4), c2) + dot(add(H, [2.8, -1.6]), 1.25, V("ink"))
       + line(`M${P(add(ch, [4.4, -13]))}L${P(add(ch, [11.6, -6]))}`, V("band"), 3.2) + dot(add(ch, [12, -5]), 1.9, "#ffd23e");
   }
+  /* músculos: elipse alineada con el hueso [centro, largo, ancho, inicio, fin del hueso] */
+  const bone = (a, b, t, off, l, w) => [add(mix(a, b, t), nrm(a, b), off), l, w, a, b];
+  const tor = (J, t, off, l, w) => { const z = J.sp(t), v = dir(z.d), f = [-v[1], v[0]]; return [add(z.p, f, off), l, w, z.p, add(z.p, v, 5)]; };
   const FO = {
-    gl: (J) => [add(J.P, J.F ? [J.r[0] * 9, J.r[1] * 9 + 3] : J.r, J.F ? 1 : -6), 11], qu: (J) => [add(mix(J.H1, J.K1, .55), J.F ? [0, 0] : perp(J.H1, J.K1), 3), 12], ha: (J) => [add(mix(J.H1, J.K1, .55), perp(J.H1, J.K1), -4), 11],
-    ca: (J) => [add(mix(J.K1, J.A1, .35), J.F ? [0, 0] : perp(J.K1, J.A1), -2.5), 9], ad: (J) => [mix(J.H1, J.K1, .4), 10], ho: (J) => [add(mix(J.P, J.K1, .15), J.r, 6), 10],
-    ab: (J) => [add(J.sp(.4).p, J.r, J.F ? 0 : 3.5), 12], ob: (J) => [add(J.sp(.4).p, J.r, J.F ? 5 : 0), 11], ch: (J) => [add(J.sp(.78).p, J.r, 4), 11], la: (J) => [add(J.sp(.62).p, J.r, -4), 12], re: (J) => [add(J.S1, J.F ? J.r : [0, 0], -4), 11],
-    sh: (J) => [J.S1, 9.5], bi: (J) => [add(mix(J.S1, J.E1, .55), perp(J.S1, J.E1), 2), 8], tr: (J) => [add(mix(J.S1, J.E1, .55), perp(J.S1, J.E1), -2), 8], ne: (J) => [add(J.N, J.hu, 4), 8]
+    gl: (J) => (J.F ? bone(J.H1, J.K1, .1, 3, 13, 8) : bone(J.H1, J.K1, .06, -4.5, 12.5, 9.5)), qu: (J) => bone(J.H1, J.K1, .5, J.F ? 0 : 3, 16, 7), ha: (J) => bone(J.H1, J.K1, .55, -3.6, 15, 6),
+    ca: (J) => bone(J.K1, J.A1, .3, J.F ? 0 : -2.6, 11, 5), ad: (J) => bone(J.H1, J.K1, .38, -3.5, 14, 5.5), ho: (J) => bone(J.P, J.K1, .1, 5, 12, 6),
+    ab: (J) => tor(J, .42, J.F ? 0 : 3.6, 13, J.F ? 7.5 : 5), ob: (J) => tor(J, .42, J.F ? 6 : 0, 13, 5), ch: (J) => tor(J, .76, 5, 9, 6.5), la: (J) => tor(J, .62, -4, 14, 5.5), re: (J) => (J.F ? [J.S1, 9, 7, J.N, J.S1] : tor(J, .84, -4.5, 9, 5.5)),
+    sh: (J) => bone(J.S1, J.E1, .06, 0, 9, 7), bi: (J) => bone(J.S1, J.E1, .55, 1.8, 11, 4.6), tr: (J) => bone(J.S1, J.E1, .55, -1.8, 11, 4.6), ne: (J) => [add(J.N, J.hu, 4), 9, 6, J.N, J.HD]
   };
-  function perp(a, b) { const v = dir(ang(a, b)); return [v[1], -v[0]]; }
 
   function draw(id, t, o) {
     const m = meta(id), e = m.e, F = !!e.F, f = m.at(t), J = solve(f, F), K = solve(m.at(t - .11), F);
     const vel = [(J.HD[0] - K.HD[0]) * .9, (J.HD[1] - K.HD[1]) * .9].map((z) => Math.max(-9, Math.min(9, z)));
-    const H = head(J, vel), sh = e.sh, xs = [J.A1, J.A2, J.W1, J.W2, J.P, J.K1, J.K2, J.HD].filter((p) => p[1] > 145).map((p) => p[0]), lo = Math.min(...xs) - 9, hi = Math.max(...xs) + 11;
+    const H = head(J, vel), sh = e.sh, xs = [J.A1, J.A2, J.W1, J.W2, J.P, J.K1, J.K2, J.HD].filter((p, i, l) => p[1] > 145 || !l.some((q) => q[1] > 145)).map((p) => p[0]), lo = Math.min(...xs) - 9, hi = Math.max(...xs) + 11;
     const lift = Math.max(0, 171 - Math.max(J.A1[1], J.A2[1])) * (e.nm ? 1 : 0);
-    let s = `<ellipse cx="${n1((lo + hi) / 2)}" cy="177" rx="${n1(Math.max(12, (hi - lo) / 2 - lift))}" ry="${n1(3.6 - lift * .12)}" fill="${V("shade")}"/>`;
+    let s = `<ellipse cx="${n1((lo + hi) / 2)}" cy="177" rx="${n1(Math.max(12, (hi - lo) / 2 - lift))}" ry="${n1(Math.max(1, 3.6 - lift * .12))}" fill="${V("shade")}"/>`;
     const ph = t * 2 * Math.PI / (m.T || 1);
     if (e.dog) { const run = id === "trote", nose = id === "olfatea"; s += dogDraw(146, 175, ph * (run ? 1 : 1.5), run ? 40 : nose ? 13 : 24, run ? 1 : 0, nose ? "nose" : ""); }
     if (o.trail) s += trail(id, m, F);
@@ -285,7 +338,6 @@ window.FIG = (() => {
       if (e.bl) s += legBand(J, e.bl);
       s += torso(J) + glow(e, J, t, m);
       s += arm(J.S2, J.E2, J.W2, 0) + H.front + arm(J.S1, J.E1, J.W1, 0);
-      s += straps(J);
     } else {
       s += arm(J.S2, J.E2, J.W2, 1); if (e.db) s += bell(J.W2, J.E2, e.db);
       s += leg(J.H2, J.K2, J.A2, J.t2, 1, sh, 0);
@@ -305,13 +357,21 @@ window.FIG = (() => {
     return s;
   }
   function torso(J) {
-    return path(strip(J, -.08, 1), V("sk")) + path(strip(J, -.12, .33, .5), V("leg")) + path(strip(J, .54, J.F ? .86 : .95, .5), V("top")) + path(strip(J, .54, .6, .7), V("top2"));
+    const d = -(J.r[0] * LG[0] + J.r[1] * LG[1]), k = d > 0 ? 1 : -1, q = Math.min(1, Math.abs(d) * 1.1), E = [], I = [];
+    for (let i = 0; i <= 8; i++) { const t = .02 + .9 * i / 8, z = J.sp(t), v = dir(z.d), f = [-v[1], v[0]], w = J.F ? ip(WF, t) : ip(k > 0 ? WA : WB, t); E.push(add(z.p, f, k * w * .94)); I.push(add(z.p, f, k * w * (.94 - .8 * q))); }
+    return path(strip(J, -.08, 1), V("sk")) + path(strip(J, -.12, .33, .5), V("leg")) + path(strip(J, .27, .345, .9), V("leg4")) + path(strip(J, .54, J.F ? .86 : .95, .5), V("top")) + path(strip(J, .54, .6, .7), V("top2")) + (J.F ? straps(J) : "")
+      + (q > .1 && !J.flat ? path("M" + E.concat(I.reverse()).map(P).join("L") + "Z", "#1c0420", ` opacity="${n1(q * 2) / 10}"`) : "");
   }
-  const straps = (J) => { const q = (a, b) => add(add(J.sp(a).p, J.r, b), [0, 0]); return line(`M${P(q(.84, 7))}L${P(q(.97, 6))}M${P(q(.84, -7))}L${P(q(.97, -6))}`, V("top"), 3.2); };
+  const straps = (J) => { const q = (a, b) => add(J.sp(a).p, J.r, b); return line(`M${P(q(.84, 7))}L${P(q(.97, 6))}M${P(q(.84, -7))}L${P(q(.97, -6))}`, V("top"), 3.2); };
   const ARM = { sh: 1, bi: 1, tr: 1 };
   function glow(e, J, t, m, arms) {
-    const k = .62 + .3 * Math.sin(t * 2 * Math.PI / Math.max(1.6, m.T));
-    return (e.fo || []).filter((n) => !!ARM[n] === !!arms).map((n) => { const g = FO[n](J), one = (c) => `<circle cx="${n1(c[0])}" cy="${n1(c[1])}" r="${g[1]}" fill="url(#ec-hot)" opacity="${n1(k * 10) / 10}"/>`; if (!J.F || n === "ab" || n === "ob") return one(g[0]); const d = (g[0][0] - J.P[0]) * J.r[0] + (g[0][1] - J.P[1]) * J.r[1]; return one(g[0]) + (Math.abs(J.r[0]) > .8 && e.k && !e.k[0].b && !e.k[0].v ? one(add(g[0], J.r, -2 * d)) : ""); }).join("");
+    const k = .7 + .3 * Math.sin(t * 2 * Math.PI / Math.max(1.6, m.T)), up = J.F && Math.abs(J.r[0]) > .8, sym = up && e.k && !e.k[0].b && !e.k[0].v, J2 = up && !sym ? Object.assign({}, J, { S1: J.S2, E1: J.E2, W1: J.W2, H1: J.H2, K1: J.K2, A1: J.A2 }) : null;
+    return (e.fo || []).filter((n) => !!ARM[n] === !!arms).map((n) => {
+      const g = FO[n](J), one = (c, a) => `<ellipse cx="${n1(c[0])}" cy="${n1(c[1])}" rx="${g[1]}" ry="${g[2]}" transform="rotate(${n1(a)} ${n1(c[0])} ${n1(c[1])})" fill="url(#${e.bad ? "ec-bad" : "ec-hot"})" opacity="${n1(k * 10) / 10}"/>`;
+      const a = Math.atan2(g[4][1] - g[3][1], g[4][0] - g[3][0]) / D, x = g[0][0] - J.P[0];
+      const g2 = J2 && /^(sh|bi|tr|ca|qu|gl)$/.test(n) ? FO[n](J2) : null;
+      return one(g[0], a) + (g2 ? one(g2[0], Math.atan2(g2[4][1] - g2[3][1], g2[4][0] - g2[3][0]) / D) : "") + (sym && n !== "ab" ? one([J.P[0] - x, g[0][1]], 180 - a) : "");
+    }).join("");
   }
   /* estela: hacia dónde va el movimiento principal */
   const tc = {};
@@ -338,7 +398,7 @@ window.FIG = (() => {
     s += e.nm ? "" : `<rect class="s-mat2" x="18" y="172" width="204" height="12" rx="5"/><rect class="s-mat" x="18" y="169" width="204" height="12" rx="5"/>`;
     return s;
   }
-  const DEFS = '<defs><radialGradient id="ec-hot"><stop offset="0" stop-color="#ffdf3d" stop-opacity=".95"/><stop offset=".55" stop-color="#ff8a1f" stop-opacity=".6"/><stop offset="1" stop-color="#ff8a1f" stop-opacity="0"/></radialGradient></defs>';
+  const DEFS = '<defs><radialGradient id="ec-hot"><stop offset="0" stop-color="#ffe04a" stop-opacity=".98"/><stop offset=".55" stop-color="#ff8420" stop-opacity=".82"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient><radialGradient id="ec-bad"><stop offset="0" stop-color="#ff2a2a" stop-opacity=".95"/><stop offset=".6" stop-color="#ff2a2a" stop-opacity=".6"/><stop offset="1" stop-color="#ff2a2a" stop-opacity="0"/></radialGradient></defs>';
   const fits = {};
   function fit(id) { // encuadre: acerca la figura sin cortar nada en todo el recorrido
     if (fits[id]) return fits[id];
@@ -354,6 +414,17 @@ window.FIG = (() => {
     return `<svg class="fig ${o.cls || ""}" data-fig="${id}" data-t="${t0}" ${o.trail ? 'data-tr="1"' : ""} viewBox="${vb.join(" ")}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${o.label || "Ilustración del movimiento"}">${DEFS}${scene(id, o.rich)}<g class="fr">${draw(id, t0, { trail: o.trail })}</g></svg>`;
   }
 
+  /* mapa del cuerpo: frente y espalda, cada músculo con su nivel 0 a 4 */
+  function body(lv, label) {
+    const f = fill({ p: [42, 101], l: 0, a: [27, 7], u: [55, 171, .2], t: 34 }, 1), J = solve(f, 1), W = J.P[0]; J.flat = 1;
+    const base = (back) => { const H = head(J, [0, 0]); return H.back + leg(J.H2, J.K2, J.A2, J.t2, 0, 0, 1) + leg(J.H1, J.K1, J.A1, J.t1, 0, 0, 1) + torso(J) + arm(J.S2, J.E2, J.W2, 0) + arm(J.S1, J.E1, J.W1, 0) + (back ? path(cap(J.N, add(J.N, [0, -8]), 4.6, 4.4), V("sk")) + dot(add(J.HD, [0, -.6]), 11.2, V("hair")) + path(`M${P(add(J.HD, [-3, -10]))}Q${P(add(J.HD, [-9, 8]))} ${P(add(J.HD, [-1, 21]))}Q${P(add(J.HD, [7, 8]))} ${P(add(J.HD, [3, -10]))}Z`, V("hair2")) + dot(add(J.HD, [0, -9]), 3, V("band")) : H.front); };
+    const el = (z, c, a, l, w) => { const one = (x, g) => `<ellipse cx="${n1(x)}" cy="${n1(c[1])}" rx="${l}" ry="${w}" transform="rotate(${n1(g)} ${n1(x)} ${n1(c[1])})"/>`; return `<g class="mz m${lv[z] || 0}" data-z="${z}">${one(c[0], a)}${Math.abs(c[0] - W) > .5 ? one(2 * W - c[0], 180 - a) : ""}</g>`; };
+    const on = (a, b, t, o) => add(mix(a, b, t), nrm(a, b), o || 0), an = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]) / D, S = J.S1, y = (t) => J.sp(t).p[1];
+    const front = el("pe", [W + 5.6, y(.76)], 12, 5.6, 4.4) + el("ho", add(S, [.6, 1]), an(S, J.E1), 6.4, 4.8) + el("bi", on(S, J.E1, .62), an(S, J.E1), 7.4, 3.4) + el("ab", [W, y(.4)], 90, 12, 5.4) + el("qu", on(J.H1, J.K1, .5), an(J.H1, J.K1), 15, 5.8);
+    const back = el("es", [W + 5, y(.66)], 74, 12, 4.8) + el("ho", add(S, [.6, 1]), an(S, J.E1), 6.4, 4.8) + el("tr", on(S, J.E1, .62), an(S, J.E1), 7.6, 3.4) + el("gl", [W + 6.4, J.P[1] + 4], 20, 7, 6.6) + el("ha", on(J.H1, J.K1, .62), an(J.H1, J.K1), 12, 5) + el("ca", on(J.K1, J.A1, .33), an(J.K1, J.A1), 10, 4.2);
+    return `<svg class="bodymap" viewBox="-1 17 176 162" role="img" aria-label="${label || "Mapa del cuerpo"}">${base(0)}${front}<g transform="translate(88 0)">${base(1)}${back}</g></svg>`;
+  }
+
   /* ---------- animación ---------- */
   const on = new Set(), still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let raf = 0, last = 0;
@@ -365,7 +436,7 @@ window.FIG = (() => {
       last = now;
       on.forEach((el) => {
         if (!el.isConnected) { on.delete(el); io.unobserve(el); return; }
-        const id = el.dataset.fig, t = (now - (el._t0 || (el._t0 = now))) / 1000 + +el.dataset.t, e = E[id];
+        const id = el.dataset.fig, t = el._clock ? el._clock() : (now - (el._t0 || (el._t0 = now))) / 1000 + +el.dataset.t, e = E[id];
         el.querySelector(".fr").innerHTML = draw(id, t, { trail: el.dataset.tr });
         if (e.spd) { const mv = el.querySelector(".mv"); if (mv) mv.setAttribute("transform", `translate(${n1(-(t * e.spd * .55) % 240)} 0)`); }
       });
@@ -373,5 +444,5 @@ window.FIG = (() => {
     if (on.size) raf = requestAnimationFrame(tick);
   }
   function watch(root) { if (still || !io) return; root.querySelectorAll("svg.fig").forEach((s) => { if (!s._w) { s._w = 1; io.observe(s); } }); }
-  return { svg: svg, draw: draw, watch: watch, has: (id) => !!E[id], ids: Object.keys(E), scene: scene, T: (id) => meta(id).T, dog: dogDraw };
+  return { svg: svg, draw: draw, watch: watch, has: (id) => !!E[id], tempo: tempo, phase: phase, body: body, still: still, ids: Object.keys(E).filter((k) => !/[!~]/.test(k)), bad: (id) => !!E[id + "!"], scene: scene, T: (id) => meta(id).T, dog: dogDraw };
 })();
